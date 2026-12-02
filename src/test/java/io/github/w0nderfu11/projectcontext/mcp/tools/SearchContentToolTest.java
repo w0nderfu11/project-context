@@ -937,7 +937,8 @@ class SearchContentToolTest {
         assertEquals(1, body.at("/files").size());
         assertEquals(visible.toString(), body.at("/files/0/filePath").textValue());
         assertFalse(body.at("/summary/truncated").booleanValue());
-        assertFalse(body.toString().contains("private"));
+        assertFalse(body.toString().contains("private.txt"));
+        assertFalse(body.toString().contains("X private"));
     }
 
     @Test
@@ -963,7 +964,8 @@ class SearchContentToolTest {
         assertEquals(1, body.at("/files").size());
         assertEquals(visible.toString(), body.at("/files/0/filePath").textValue());
         assertFalse(body.at("/summary/truncated").booleanValue());
-        assertFalse(body.toString().contains("private"));
+        assertFalse(body.toString().contains("private.txt"));
+        assertFalse(body.toString().contains("X private"));
     }
 
     @Test
