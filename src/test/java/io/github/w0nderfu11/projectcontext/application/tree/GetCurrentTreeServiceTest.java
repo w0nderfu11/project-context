@@ -1,7 +1,7 @@
 
-package io.github.w0nderfu11.projectcontext.application;
+package io.github.w0nderfu11.projectcontext.application.tree;
 
-import io.github.w0nderfu11.projectcontext.application.enums.TreeEntryType;
+import io.github.w0nderfu11.projectcontext.application.tree.enums.TreeEntryType;
 import io.github.w0nderfu11.projectcontext.filesystem.ProjectPathViolationException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessDeniedException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;

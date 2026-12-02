@@ -1,5 +1,5 @@
 
-package io.github.w0nderfu11.projectcontext.application;
+package io.github.w0nderfu11.projectcontext.application.reading;
 
 import io.github.w0nderfu11.projectcontext.filesystem.ProjectPathResolver;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;

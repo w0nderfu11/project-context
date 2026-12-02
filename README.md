@@ -1,14 +1,27 @@
 # Project Context
 
-## Continuous integration
+A lightweight, local-first MCP server designed to provide AI assistants
+with controlled access to local development projects.
 
-The **Java CI** workflow runs on pull requests targeting `master` and pushes to `master`. To start it manually, open **Actions → Java CI → Run workflow**.
+## Development Status
 
-Each run builds the project and runs the full test suite on Ubuntu, Windows, and macOS with Eclipse Temurin JDK 21. The Maven Wrapper downloads Maven 3.9.11. For local validation, set `JAVA_HOME` to a JDK 21 installation and run the command for your platform from the repository root.
+> [!NOTE]
+> Project Context is currently under active development.
+> Versions prior to 1.0.0 represent development milestones.
 
-| Platform | Command |
-| --- | --- |
-| Linux or macOS | `sh ./mvnw -B clean verify` |
-| Windows PowerShell | `.\mvnw.cmd -B clean verify` |
+## Security
 
-Open a workflow run under **Actions → Java CI** and select an operating system to inspect its build log. Under **Artifacts**, download the corresponding `surefire-<runner>` archive for individual test results, including failures and skips. Reports are available when Maven reaches the tests. Locally, they are in `target/surefire-reports/`.
+> [!IMPORTANT]
+> Before using Project Context, read the [Security Policy](SECURITY.md).
+>
+> Make sure you understand the security model, access restrictions,
+> and known limitations of the application.
+
+## Documentation
+
+- [Changelog](CHANGELOG.md)
+- [Security Policy](SECURITY.md)
+
+## License
+
+Project Context is licensed under the [MIT License](LICENSE).

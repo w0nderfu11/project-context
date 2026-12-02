@@ -1,5 +1,5 @@
 
-package io.github.w0nderfu11.projectcontext.application.dto;
+package io.github.w0nderfu11.projectcontext.application.reading.dto;
 
 import java.nio.file.Path;
 import java.util.Objects;

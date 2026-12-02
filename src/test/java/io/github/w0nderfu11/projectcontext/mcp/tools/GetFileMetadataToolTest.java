@@ -1,6 +1,6 @@
 package io.github.w0nderfu11.projectcontext.mcp.tools;
 
-import io.github.w0nderfu11.projectcontext.application.GetFileMetadataService;
+import io.github.w0nderfu11.projectcontext.application.metadata.GetFileMetadataService;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyRules;

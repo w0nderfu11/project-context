@@ -59,19 +59,7 @@ public final class ProjectAccessPolicy {
     private MatchingRule findMatch(String projectName, Path validatedPath)
             throws IOException {
 
-        Path root = projectRegistry.getRoot(projectName);
-
-        Objects.requireNonNull(
-                validatedPath,
-                "validatedPath must not be null"
-        );
-
-        if (!validatedPath.startsWith(root)
-                || !validatedPath.equals(validatedPath.normalize())) {
-            throw new IllegalArgumentException(
-                    "validatedPath must be a normalized absolute path within the project root"
-            );
-        }
+        Path root = validatePath(projectName, validatedPath);
 
         BasicFileAttributes attributes = Files.readAttributes(
                 validatedPath,
@@ -102,6 +90,63 @@ public final class ProjectAccessPolicy {
             return null;
         }
 
+        return findRule(
+                projectName,
+                root.relativize(validatedPath),
+                attributes.isDirectory()
+        );
+    }
+
+    public boolean isExcludedFromDiagnostics(
+            String projectName,
+            Path entry
+    ) {
+        Path root = validatePath(projectName, entry);
+
+        if (entry.equals(root)) {
+            return false;
+        }
+
+        Path relativePath = root.relativize(entry);
+
+        return findRule(projectName, relativePath, true) != null
+                || findRule(projectName, relativePath, false) != null;
+    }
+
+    public boolean isExcludedFromDiagnostics(
+            String projectName,
+            Path entry,
+            boolean directory
+    ) {
+        Path root = validatePath(projectName, entry);
+
+        return !entry.equals(root)
+                && findRule(projectName, root.relativize(entry), directory) != null;
+    }
+
+    private Path validatePath(String projectName, Path validatedPath) {
+        Path root = projectRegistry.getRoot(projectName);
+
+        Objects.requireNonNull(
+                validatedPath,
+                "validatedPath must not be null"
+        );
+
+        if (!validatedPath.startsWith(root)
+                || !validatedPath.equals(validatedPath.normalize())) {
+            throw new IllegalArgumentException(
+                    "validatedPath must be a normalized absolute path within the project root"
+            );
+        }
+
+        return root;
+    }
+
+    private MatchingRule findRule(
+            String projectName,
+            Path relativePath,
+            boolean directory
+    ) {
         PolicyRules global = configuration.global();
         PolicyRules project = configuration.projects()
                 .getOrDefault(projectName, PolicyRules.empty());
@@ -110,9 +155,6 @@ public final class ProjectAccessPolicy {
                 && project.equals(PolicyRules.empty())) {
             return null;
         }
-
-        Path relativePath = root.relativize(validatedPath);
-        boolean directory = attributes.isDirectory();
 
         MatchingRule match = findMatch(
                 PolicyScope.GLOBAL,

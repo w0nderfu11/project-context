@@ -1,6 +1,6 @@
 package io.github.w0nderfu11.projectcontext.mcp.tools;
 
-import io.github.w0nderfu11.projectcontext.application.ReadFileService;
+import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
 import io.github.w0nderfu11.projectcontext.registry.ProjectRegistry;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
