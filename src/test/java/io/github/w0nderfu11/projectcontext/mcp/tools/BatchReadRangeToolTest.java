@@ -2,8 +2,8 @@
 package io.github.w0nderfu11.projectcontext.mcp.tools;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.w0nderfu11.projectcontext.application.BatchReadService;
-import io.github.w0nderfu11.projectcontext.application.ReadFileService;
+import io.github.w0nderfu11.projectcontext.application.reading.BatchReadService;
+import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
 import io.github.w0nderfu11.projectcontext.registry.ProjectRegistry;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;

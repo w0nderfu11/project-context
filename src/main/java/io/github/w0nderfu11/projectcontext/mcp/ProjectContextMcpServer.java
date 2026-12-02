@@ -10,6 +10,7 @@ import io.github.w0nderfu11.projectcontext.mcp.tools.ListProjectsTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.PingTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileRangeTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileTool;
+import io.github.w0nderfu11.projectcontext.mcp.tools.SearchContentTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.SearchTool;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpSyncServer;
@@ -37,7 +38,8 @@ public final class ProjectContextMcpServer implements AutoCloseable {
             GetCurrentTreeTool getCurrentTreeTool,
             SearchTool searchTool,
             GetAccessPolicyTool getAccessPolicyTool,
-            GetFileMetadataTool getFileMetadataTool
+            GetFileMetadataTool getFileMetadataTool,
+            SearchContentTool searchContentTool
     ) {
         Objects.requireNonNull(transport, "transport must not be null");
         Objects.requireNonNull(pingTool, "pingTool must not be null");
@@ -79,6 +81,11 @@ public final class ProjectContextMcpServer implements AutoCloseable {
                 "getFileMetadataTool must not be null"
         );
 
+        Objects.requireNonNull(
+                searchContentTool,
+                "searchContentTool must not be null"
+        );
+
         this.server = McpServer.sync(transport.transport())
                 .serverInfo(SERVER_NAME, projectVersion())
                 .tools(
@@ -91,7 +98,8 @@ public final class ProjectContextMcpServer implements AutoCloseable {
                         getCurrentTreeTool.specification(),
                         searchTool.specification(),
                         getAccessPolicyTool.specification(),
-                        getFileMetadataTool.specification()
+                        getFileMetadataTool.specification(),
+                        searchContentTool.specification()
                 )
                 .build();
     }

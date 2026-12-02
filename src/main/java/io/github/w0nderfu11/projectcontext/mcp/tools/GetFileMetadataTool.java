@@ -1,7 +1,7 @@
 package io.github.w0nderfu11.projectcontext.mcp.tools;
 
-import io.github.w0nderfu11.projectcontext.application.GetFileMetadataService;
-import io.github.w0nderfu11.projectcontext.application.dto.FileMetadata;
+import io.github.w0nderfu11.projectcontext.application.metadata.GetFileMetadataService;
+import io.github.w0nderfu11.projectcontext.application.metadata.dto.FileMetadata;
 import io.github.w0nderfu11.projectcontext.filesystem.ProjectPathViolationException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessDeniedException;
 import io.modelcontextprotocol.server.McpServerFeatures;

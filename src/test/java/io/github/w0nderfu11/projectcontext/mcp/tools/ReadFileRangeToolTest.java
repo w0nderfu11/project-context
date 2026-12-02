@@ -1,7 +1,7 @@
 
 package io.github.w0nderfu11.projectcontext.mcp.tools;
 
-import io.github.w0nderfu11.projectcontext.application.ReadFileService;
+import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyRules;

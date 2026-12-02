@@ -1,6 +1,6 @@
-package io.github.w0nderfu11.projectcontext.application;
+package io.github.w0nderfu11.projectcontext.application.metadata;
 
-import io.github.w0nderfu11.projectcontext.application.dto.FileMetadata;
+import io.github.w0nderfu11.projectcontext.application.metadata.dto.FileMetadata;
 import io.github.w0nderfu11.projectcontext.filesystem.ProjectPathViolationException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessDeniedException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;

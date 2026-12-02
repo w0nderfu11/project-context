@@ -1,8 +1,8 @@
 
-package io.github.w0nderfu11.projectcontext.application;
+package io.github.w0nderfu11.projectcontext.application.reading;
 
-import io.github.w0nderfu11.projectcontext.application.dto.BatchReadResult;
-import io.github.w0nderfu11.projectcontext.application.dto.FileRangeRequest;
+import io.github.w0nderfu11.projectcontext.application.reading.dto.BatchReadResult;
+import io.github.w0nderfu11.projectcontext.application.reading.dto.FileRangeRequest;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyRules;

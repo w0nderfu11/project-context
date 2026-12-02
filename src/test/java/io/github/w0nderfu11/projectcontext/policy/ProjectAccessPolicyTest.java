@@ -28,6 +28,160 @@ class ProjectAccessPolicyTest {
     Path tempDir;
 
     @Test
+    void shouldFilterDiagnosticsByObservedTypeWithoutReadingMissingEntries() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        Path root = registry.getRoot("first");
+        ProjectAccessPolicy policy = new ProjectAccessPolicy(
+                registry,
+                new PolicyConfiguration(
+                        new PolicyRules(
+                                List.of("Key"),
+                                List.of(".log"),
+                                List.of(),
+                                List.of()
+                        ),
+                        Map.of(
+                                "first",
+                                new PolicyRules(
+                                        List.of(),
+                                        List.of(),
+                                        List.of("cfg/token"),
+                                        List.of("private")
+                                )
+                        )
+                )
+        );
+
+        for (String name : List.of("nested/KEY", "app.LOG", "cfg/token")) {
+            Path path = root.resolve(name);
+
+            assertTrue(
+                    policy.isExcludedFromDiagnostics("first", path, false)
+            );
+            assertFalse(
+                    policy.isExcludedFromDiagnostics("first", path, true)
+            );
+            assertTrue(policy.isExcludedFromDiagnostics("first", path));
+        }
+
+        Path directory = root.resolve("PRIVATE");
+
+        assertTrue(
+                policy.isExcludedFromDiagnostics("first", directory, true)
+        );
+        assertFalse(
+                policy.isExcludedFromDiagnostics("first", directory, false)
+        );
+        assertTrue(policy.isExcludedFromDiagnostics("first", directory));
+
+        for (boolean isDirectory : List.of(true, false)) {
+            assertTrue(
+                    policy.isExcludedFromDiagnostics(
+                            "first",
+                            directory.resolve("child"),
+                            isDirectory
+                    )
+            );
+            assertFalse(
+                    policy.isExcludedFromDiagnostics("first", root, isDirectory)
+            );
+        }
+
+        assertTrue(
+                policy.isExcludedFromDiagnostics("first", directory.resolve("child"))
+        );
+        assertFalse(policy.isExcludedFromDiagnostics("first", root));
+        assertFalse(
+                policy.isExcludedFromDiagnostics("first", root.resolve("public"))
+        );
+    }
+
+    @Test
+    void shouldRejectRelativeDiagnosticPath() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+        Path path = Path.of("relative");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, true)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, false)
+        );
+    }
+
+    @Test
+    void shouldRejectNonNormalizedDiagnosticPath() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        Path root = registry.getRoot("first");
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+        Path path = root.resolve("a/../b");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, true)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, false)
+        );
+    }
+
+    @Test
+    void shouldRejectDiagnosticPathOutsideRoot() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        Path root = registry.getRoot("first");
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+        Path path = root.getParent();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, true)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("first", path, false)
+        );
+    }
+
+    @Test
+    void shouldRejectNullDiagnosticPath() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+
+        assertThrows(
+                NullPointerException.class,
+                () -> policy.isExcludedFromDiagnostics("first", null)
+        );
+    }
+
+    @Test
+    void shouldRejectUnknownDiagnosticProject() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        Path root = registry.getRoot("first");
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.isExcludedFromDiagnostics("unknown", root)
+        );
+    }
+
+    @Test
     void shouldMatchCompleteFileNamesAtAnyDepth() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");

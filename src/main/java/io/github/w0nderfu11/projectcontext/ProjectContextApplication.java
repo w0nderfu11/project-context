@@ -1,13 +1,14 @@
 
 package io.github.w0nderfu11.projectcontext;
 
-import io.github.w0nderfu11.projectcontext.application.BatchReadService;
-import io.github.w0nderfu11.projectcontext.application.GetCurrentTreeService;
-import io.github.w0nderfu11.projectcontext.application.GetFileMetadataService;
 import io.github.w0nderfu11.projectcontext.application.ListProjectsService;
 import io.github.w0nderfu11.projectcontext.application.PingService;
-import io.github.w0nderfu11.projectcontext.application.ReadFileService;
 import io.github.w0nderfu11.projectcontext.application.SearchService;
+import io.github.w0nderfu11.projectcontext.application.contentsearch.SearchContentService;
+import io.github.w0nderfu11.projectcontext.application.metadata.GetFileMetadataService;
+import io.github.w0nderfu11.projectcontext.application.reading.BatchReadService;
+import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
+import io.github.w0nderfu11.projectcontext.application.tree.GetCurrentTreeService;
 import io.github.w0nderfu11.projectcontext.mcp.McpHttpTransport;
 import io.github.w0nderfu11.projectcontext.mcp.ProjectContextMcpServer;
 import io.github.w0nderfu11.projectcontext.mcp.tools.BatchReadRangeTool;
@@ -19,6 +20,7 @@ import io.github.w0nderfu11.projectcontext.mcp.tools.ListProjectsTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.PingTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileRangeTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileTool;
+import io.github.w0nderfu11.projectcontext.mcp.tools.SearchContentTool;
 import io.github.w0nderfu11.projectcontext.mcp.tools.SearchTool;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
@@ -36,7 +38,7 @@ public final class ProjectContextApplication {
         ProjectRegistry projectRegistry = new ProjectRegistry(
                 Map.of(
                         "project-context",
-                        Path.of("D:\\project-context")
+                        Path.of("D:/Tools and Programs/IntelliJ IDEA 2026.3.0.1/projects/project-context")
                 )
         );
 
@@ -80,6 +82,12 @@ public final class ProjectContextApplication {
                         accessPolicy
                 );
 
+        SearchContentService searchContentService =
+                new SearchContentService(
+                        projectRegistry,
+                        accessPolicy
+                );
+
         PingTool pingTool = new PingTool(pingService);
 
         ListProjectsTool listProjectsTool =
@@ -106,6 +114,9 @@ public final class ProjectContextApplication {
         SearchTool searchTool =
                 new SearchTool(searchService);
 
+        SearchContentTool searchContentTool =
+                new SearchContentTool(searchContentService);
+
         GetAccessPolicyTool getAccessPolicyTool =
                 new GetAccessPolicyTool(configuration);
 
@@ -123,7 +134,8 @@ public final class ProjectContextApplication {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool,
-                             getFileMetadataTool
+                             getFileMetadataTool,
+                             searchContentTool
                      )) {
 
             JettyServer server = new JettyServer(

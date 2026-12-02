@@ -1,6 +1,6 @@
-package io.github.w0nderfu11.projectcontext.application;
+package io.github.w0nderfu11.projectcontext.application.metadata;
 
-import io.github.w0nderfu11.projectcontext.application.dto.FileMetadata;
+import io.github.w0nderfu11.projectcontext.application.metadata.dto.FileMetadata;
 import io.github.w0nderfu11.projectcontext.filesystem.ProjectPathResolver;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;

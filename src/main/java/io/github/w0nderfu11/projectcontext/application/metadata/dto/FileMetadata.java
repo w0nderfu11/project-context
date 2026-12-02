@@ -1,4 +1,4 @@
-package io.github.w0nderfu11.projectcontext.application.dto;
+package io.github.w0nderfu11.projectcontext.application.metadata.dto;
 
 import java.nio.file.Path;
 import java.time.Instant;

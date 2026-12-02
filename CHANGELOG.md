@@ -1,4 +1,3 @@
-
 # Changelog
 
 All notable changes to Project Context will be documented
@@ -12,27 +11,73 @@ milestones recorded in the Maven project configuration.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
 ### Added
 - File metadata retrieval through the `get_file_metadata` MCP tool.
 - Structured file metadata containing canonical file path,
   file size in bytes, and last modification time.
+- Recursive file content search through the `search_content`
+  MCP tool.
+- Literal and regular expression content matching.
+- Case-sensitive and case-insensitive content search.
+- Support for multiple file extensions and optional
+  directory scope.
+- Numbered matching lines with optional surrounding context.
+- Structured content search results grouped by file.
+- Search summaries containing scan statistics, skipped entries,
+  truncation indicators, and resource limit reasons.
 - Cross-platform GitHub Actions CI for Windows, Linux, and macOS.
 - Automated Java 21 builds and Maven test execution.
 - Maven dependency caching and Surefire test report artifacts.
 - Documentation for CI usage and local validation.
 
+### Changed
+- Changed the project license from Apache License 2.0
+  to the MIT License.
+- Reorganized application services, DTOs, and enums into
+  feature-specific packages.
+- Introduced bounded UTF-8 content processing.
+- Added deterministic content search traversal.
+- Introduced content search resource limits:
+    - 30 matching lines per file.
+    - 100 matching lines per request.
+    - 5 surrounding context lines on each side.
+    - 30-second cooperative search deadline.
+    - 256 KiB structured response size limit.
+- Added partial search results when resource limits are reached
+  or filesystem entries cannot be processed.
+
 ### Fixed
 - Cross-platform temporary path canonicalization in MCP tool tests.
+- Preserved completed search results during deadline expiration.
+- Corrected provisional search result handling when deadline
+  expiration coincides with a file closing failure.
 
 ### Security
 - File metadata retrieval enforces existing project boundaries
   and access policy restrictions.
+- Content search enforces global and per-project access policies.
+- Preserved canonical path validation and symbolic link restrictions.
+- Added RE2/J-based regular expression matching to prevent
+  catastrophic backtracking.
+- Sanitized content search errors and filesystem diagnostics.
+- Preserved read-only MCP operations.
+- Documented the security model and known architectural limitations
+  in `SECURITY.md`.
 
 ### Testing
 - Added file metadata service, tool, and integration tests.
-- Verified the complete test suite across all three supported
+- Verified the file metadata test suite across all three supported
   operating systems.
 - 415 tests per platform with zero failures and errors.
+- Added content search service, tool, and MCP-over-HTTP
+  integration tests.
+- Added deterministic deadline, concurrency, encoding,
+  and resource limit tests.
+- Verified content search through live MCP execution.
+- 24 live E2E scenarios passed, 2 not tested, zero failures.
+- 572 tests, 526 passed, 46 skipped, zero failures and errors.
 
 ## [0.7.9] - 2026-11-23
 

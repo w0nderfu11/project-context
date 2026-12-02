@@ -1,7 +1,16 @@
 
 package io.github.w0nderfu11.projectcontext.mcp;
 
-import io.github.w0nderfu11.projectcontext.application.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.w0nderfu11.projectcontext.application.ListProjectsService;
+import io.github.w0nderfu11.projectcontext.application.PingService;
+import io.github.w0nderfu11.projectcontext.application.SearchService;
+import io.github.w0nderfu11.projectcontext.application.contentsearch.SearchContentService;
+import io.github.w0nderfu11.projectcontext.application.metadata.GetFileMetadataService;
+import io.github.w0nderfu11.projectcontext.application.reading.BatchReadService;
+import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
+import io.github.w0nderfu11.projectcontext.application.tree.GetCurrentTreeService;
 import io.github.w0nderfu11.projectcontext.mcp.tools.*;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
@@ -61,7 +70,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 ).close()
         );
     }
@@ -91,7 +101,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -126,7 +137,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -161,7 +173,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -196,7 +209,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -231,7 +245,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -266,7 +281,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -301,7 +317,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -336,7 +353,8 @@ class ProjectContextMcpServerTest {
                         null,
                         searchTool,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -371,7 +389,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool,
                         null,
                         getAccessPolicyTool(),
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -396,7 +415,8 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool(),
                         searchTool(),
                         null,
-                        getFileMetadataTool()
+                        getFileMetadataTool(),
+                        searchContentTool()
                 )
         );
 
@@ -421,12 +441,39 @@ class ProjectContextMcpServerTest {
                         getCurrentTreeTool(),
                         searchTool(),
                         getAccessPolicyTool(),
-                        null
+                        null,
+                        searchContentTool()
                 )
         );
 
         assertEquals(
                 "getFileMetadataTool must not be null",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void shouldRejectNullSearchContentTool() throws IOException {
+        NullPointerException exception = assertThrows(
+                NullPointerException.class,
+                () -> new ProjectContextMcpServer(
+                        new McpHttpTransport(),
+                        new PingTool(new PingService()),
+                        listProjectsTool(),
+                        readFileTool(),
+                        readFileRangeTool(),
+                        batchReadTool(),
+                        batchReadRangeTool(),
+                        getCurrentTreeTool(),
+                        searchTool(),
+                        getAccessPolicyTool(),
+                        getFileMetadataTool(),
+                        null
+                )
+        );
+
+        assertEquals(
+                "searchContentTool must not be null",
                 exception.getMessage()
         );
     }
@@ -455,7 +502,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -515,7 +563,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -591,7 +640,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -678,7 +728,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -771,7 +822,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -878,7 +930,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -980,7 +1033,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool,
                              searchTool,
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1039,7 +1093,7 @@ class ProjectContextMcpServerTest {
     }
 
     @Test
-    void shouldExposeBatchToolsOverHttp() throws Exception {
+    void shouldExposeRegisteredToolsOverHttp() throws Exception {
         McpHttpTransport transport = new McpHttpTransport();
 
         try (ProjectContextMcpServer ignored =
@@ -1054,7 +1108,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool(),
                              searchTool(),
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1092,7 +1147,13 @@ class ProjectContextMcpServerTest {
                             HttpResponse.BodyHandlers.ofString()
                     );
 
-                    assertEquals(200, response.statusCode());
+                    JsonNode tools = responseResult(response).required("tools");
+                    long searchContentCount = tools.valueStream()
+                            .map(tool -> tool.required("name").textValue())
+                            .filter("search_content"::equals)
+                            .count();
+
+                    assertEquals(1, searchContentCount);
                     assertTrue(response.body().contains("\"get_access_policy\""));
                     assertTrue(response.body().contains("\"get_file_metadata\""));
                     assertTrue(
@@ -1131,7 +1192,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool(),
                              searchTool(),
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1231,7 +1293,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool(),
                              searchTool(),
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1311,7 +1374,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool(),
                              searchTool(),
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1396,7 +1460,8 @@ class ProjectContextMcpServerTest {
                              getCurrentTreeTool(),
                              searchTool(),
                              getAccessPolicyTool(),
-                             getFileMetadataTool()
+                             getFileMetadataTool(),
+                             searchContentTool()
                      )) {
 
             JettyServer httpServer = new JettyServer(
@@ -1471,6 +1536,214 @@ class ProjectContextMcpServerTest {
         }
     }
 
+    @Test
+    void shouldSearchLiteralContentOverHttp() throws Exception {
+        Path file = Files.writeString(
+                tempDir.resolve("example.txt"),
+                "first\nA.+\nA12"
+        );
+
+        JsonNode result = callSearchContent("""
+                {
+                  "projectName": "project",
+                  "query": "a.+",
+                  "extensions": ["txt"]
+                }
+                """);
+
+        assertFalse(result.required("isError").booleanValue());
+
+        JsonNode content = result.required("structuredContent");
+        JsonNode files = content.required("files");
+        JsonNode matches = files.required(0).required("matches");
+
+        assertEquals(1, files.size());
+        assertEquals(
+                file.toRealPath().toString(),
+                files.required(0).required("filePath").textValue()
+        );
+        assertEquals(1, matches.size());
+        assertEquals(2, matches.required(0).required("lineNumber").intValue());
+        assertEquals(
+                "A.+",
+                matches.required(0).required("lineContent").textValue()
+        );
+        assertFalse(content.requiredAt("/summary/truncated").booleanValue());
+    }
+
+    @Test
+    void shouldSearchScopedRegexWithNumberedContextOverHttp() throws Exception {
+        Path directory = Files.createDirectory(tempDir.resolve("nested"));
+        Files.writeString(tempDir.resolve("outside.txt"), "X42");
+        Files.writeString(
+                directory.resolve("example.txt"),
+                "x12\nbefore\nX42\nafter"
+        );
+
+        JsonNode result = callSearchContent("""
+                {
+                  "projectName": "project",
+                  "query": "X[0-9]+",
+                  "extensions": ["txt"],
+                  "directoryPath": "%s",
+                  "matchMode": "REGEX",
+                  "caseSensitive": true,
+                  "contextLines": 1
+                }
+                """.formatted(jsonPath(directory.toRealPath())));
+
+        assertFalse(result.required("isError").booleanValue());
+
+        JsonNode content = result.required("structuredContent");
+        JsonNode match = content.requiredAt("/files/0/matches/0");
+
+        assertEquals(1, content.requiredAt("/summary/filesScanned").intValue());
+        assertEquals(1, content.requiredAt("/summary/totalMatches").intValue());
+        assertEquals(3, match.required("lineNumber").intValue());
+        assertEquals("X42", match.required("lineContent").textValue());
+        assertEquals(1, match.required("contextBefore").size());
+        assertEquals(1, match.required("contextAfter").size());
+        assertEquals(
+                2,
+                match.requiredAt("/contextBefore/0/lineNumber").intValue()
+        );
+        assertEquals(
+                "before",
+                match.requiredAt("/contextBefore/0/lineContent").textValue()
+        );
+        assertEquals(
+                4,
+                match.requiredAt("/contextAfter/0/lineNumber").intValue()
+        );
+        assertEquals(
+                "after",
+                match.requiredAt("/contextAfter/0/lineContent").textValue()
+        );
+    }
+
+    @Test
+    void shouldReturnEmptySearchResultsOverHttp() throws Exception {
+        Files.writeString(tempDir.resolve("example.txt"), "other");
+
+        JsonNode result = callSearchContent("""
+                {"projectName": "project", "query": "missing", "extensions": ["txt"]}
+                """);
+
+        assertFalse(result.required("isError").booleanValue());
+
+        JsonNode content = result.required("structuredContent");
+        JsonNode files = content.required("files");
+
+        assertTrue(files.isArray());
+        assertTrue(files.isEmpty());
+        assertEquals(1, content.requiredAt("/summary/filesScanned").intValue());
+        assertEquals(0, content.requiredAt("/summary/totalMatches").intValue());
+        assertFalse(content.requiredAt("/summary/truncated").booleanValue());
+    }
+
+    @Test
+    void shouldRejectInvalidSearchArgumentsOverHttp() throws Exception {
+        JsonNode result = callSearchContent("""
+                {"projectName": "project", "query": "word", "extensions": []}
+                """);
+
+        assertTrue(result.required("isError").booleanValue());
+        assertFalse(result.hasNonNull("structuredContent"));
+
+        String message = result.requiredAt("/content/0/text").textValue();
+
+        assertTrue(message.contains("Tool (search_content) input validation failed"));
+        assertTrue(message.contains("/extensions"));
+    }
+
+    @Test
+    void shouldExcludeRestrictedSearchFilesOverHttp() throws Exception {
+        Files.writeString(tempDir.resolve("secret.txt"), "match private");
+        Files.writeString(tempDir.resolve("hidden.log"), "match private");
+        Path visible = Files.writeString(tempDir.resolve("visible.txt"), "match public");
+
+        JsonNode result = callSearchContent("""
+                {
+                  "projectName": "project",
+                  "query": "match",
+                  "extensions": ["txt", "log"]
+                }
+                """);
+
+        assertFalse(result.required("isError").booleanValue());
+
+        JsonNode content = result.required("structuredContent");
+
+        assertEquals(1, content.requiredAt("/summary/filesScanned").intValue());
+        assertEquals(1, content.requiredAt("/summary/totalMatches").intValue());
+        assertEquals(
+                visible.toRealPath().toString(),
+                content.requiredAt("/files/0/filePath").textValue()
+        );
+        assertFalse(result.toString().contains("secret.txt"));
+        assertFalse(result.toString().contains("hidden.log"));
+        assertFalse(result.toString().contains("match private"));
+    }
+
+    @Test
+    void shouldRejectContentSearchOutsideProjectOverHttp() throws Exception {
+        Path outside = tempDir.toRealPath().getParent();
+
+        JsonNode result = callSearchContent("""
+                {
+                  "projectName": "project",
+                  "query": "word",
+                  "extensions": ["txt"],
+                  "directoryPath": "%s"
+                }
+                """.formatted(jsonPath(outside)));
+
+        assertTrue(result.required("isError").booleanValue());
+        assertEquals(
+                "Access to the requested search scope is denied",
+                result.requiredAt("/content/0/text").textValue()
+        );
+        assertFalse(result.hasNonNull("structuredContent"));
+    }
+
+    @Test
+    void shouldLimitSerializedSearchResultsOverHttp() throws Exception {
+        String line = "X\t\"\\\u0001\u6F22".repeat(800);
+
+        for (int index = 0; index < 4; index++) {
+            Files.writeString(
+                    tempDir.resolve(index + ".txt"),
+                    (line + "\n").repeat(30)
+            );
+        }
+
+        JsonNode result = callSearchContent("""
+                {
+                  "projectName": "project",
+                  "query": "X",
+                  "extensions": ["txt"],
+                  "contextLines": 5
+                }
+                """);
+
+        assertFalse(result.required("isError").booleanValue());
+
+        JsonNode content = result.required("structuredContent");
+        byte[] bytes = new ObjectMapper().writeValueAsBytes(content);
+
+        assertTrue(bytes.length > 100_000);
+        assertTrue(bytes.length <= 256 * 1024);
+        assertTrue(content.requiredAt("/summary/truncated").booleanValue());
+        assertEquals(
+                "RESPONSE_SIZE_LIMIT",
+                content.requiredAt("/summary/limitReasons/0").textValue()
+        );
+        assertEquals(
+                line,
+                content.requiredAt("/files/0/matches/0/lineContent").textValue()
+        );
+    }
+
     private GetFileMetadataTool getFileMetadataTool() throws IOException {
         ProjectRegistry registry = new ProjectRegistry(
                 Map.of("project", tempDir.toRealPath())
@@ -1485,6 +1758,22 @@ class ProjectContextMcpServerTest {
         );
 
         return new GetFileMetadataTool(service);
+    }
+
+    private SearchContentTool searchContentTool() throws IOException {
+        ProjectRegistry registry = new ProjectRegistry(
+                Map.of("project", tempDir.toRealPath())
+        );
+        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
+                registry,
+                policyConfiguration()
+        );
+        SearchContentService service = new SearchContentService(
+                registry,
+                accessPolicy
+        );
+
+        return new SearchContentTool(service);
     }
 
     private GetAccessPolicyTool getAccessPolicyTool() {
@@ -1597,6 +1886,84 @@ class ProjectContextMcpServerTest {
                 new SearchService(registry);
 
         return new SearchTool(searchService);
+    }
+
+    private JsonNode callSearchContent(String arguments) throws Exception {
+        McpHttpTransport transport = new McpHttpTransport();
+
+        try (ProjectContextMcpServer ignored =
+                     new ProjectContextMcpServer(
+                             transport,
+                             new PingTool(new PingService()),
+                             listProjectsTool(),
+                             readFileTool(),
+                             readFileRangeTool(),
+                             batchReadTool(),
+                             batchReadRangeTool(),
+                             getCurrentTreeTool(),
+                             searchTool(),
+                             getAccessPolicyTool(),
+                             getFileMetadataTool(),
+                             searchContentTool()
+                     )) {
+
+            JettyServer httpServer = new JettyServer(
+                    "127.0.0.1",
+                    0,
+                    transport.handler()
+            );
+
+            try {
+                httpServer.start();
+
+                URI endpoint = endpoint(httpServer);
+
+                try (HttpClient client = HttpClient.newHttpClient()) {
+                    String sessionId = initializeSession(
+                            client,
+                            endpoint
+                    );
+
+                    String requestBody = """
+                            {
+                              "jsonrpc": "2.0",
+                              "id": 2,
+                              "method": "tools/call",
+                              "params": {
+                                "name": "search_content",
+                                "arguments": %s
+                              }
+                            }
+                            """.formatted(arguments);
+
+                    HttpResponse<String> response = client.send(
+                            toolRequest(
+                                    endpoint,
+                                    sessionId,
+                                    requestBody
+                            ),
+                            HttpResponse.BodyHandlers.ofString()
+                    );
+
+                    return responseResult(response);
+                }
+            } finally {
+                httpServer.stop();
+            }
+        }
+    }
+
+    private static JsonNode responseResult(HttpResponse<String> response) throws IOException {
+        assertEquals(200, response.statusCode());
+
+        String data = response.body().lines()
+                .filter(line -> line.startsWith("data:"))
+                .map(line -> line.substring(5).stripLeading())
+                .filter(line -> !line.isEmpty())
+                .findFirst()
+                .orElseThrow();
+
+        return new ObjectMapper().readTree(data).required("result");
     }
 
     private static String initializeSession(
