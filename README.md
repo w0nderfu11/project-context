@@ -25,3 +25,6 @@ with controlled access to local development projects.
 ## License
 
 Project Context is licensed under the [MIT License](LICENSE).
+
+Third-party components retain their respective licenses.
+See [Third-Party Notices](THIRD_PARTY_NOTICES.md).

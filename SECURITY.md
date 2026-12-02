@@ -81,6 +81,10 @@ within registered project boundaries.
 Users must explicitly configure exclusions for sensitive files
 and directories that should not be accessible through MCP.
 
+Git ignore rules do not restrict MCP filesystem access.
+Sensitive files and directories must be excluded explicitly
+through access policy configuration.
+
 ### External MCP Clients
 
 Project Context does not control how external MCP clients
