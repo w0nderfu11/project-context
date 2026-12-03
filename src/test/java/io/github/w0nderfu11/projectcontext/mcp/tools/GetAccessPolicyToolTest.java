@@ -64,21 +64,7 @@ class GetAccessPolicyToolTest {
         Map<String, Object> outputSchema =
                 getAccessPolicyTool.specification().tool().outputSchema();
 
-        Map<String, Object> strings = Map.of(
-                "type", "array",
-                "items", Map.of("type", "string")
-        );
-        Map<String, Object> rules = Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "fileNames", strings,
-                        "extensions", strings,
-                        "filePaths", strings,
-                        "directoryPaths", strings
-                ),
-                "required", List.of("fileNames", "extensions", "filePaths", "directoryPaths"),
-                "additionalProperties", false
-        );
+        Map<String, Object> rules = getRules();
 
         assertEquals("object", outputSchema.get("type"));
         assertEquals(
@@ -93,6 +79,24 @@ class GetAccessPolicyToolTest {
         );
         assertEquals(List.of("global", "projects"), outputSchema.get("required"));
         assertEquals(false, outputSchema.get("additionalProperties"));
+    }
+
+    private static Map<String, Object> getRules() {
+        Map<String, Object> strings = Map.of(
+                "type", "array",
+                "items", Map.of("type", "string")
+        );
+        return Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "fileNames", strings,
+                        "extensions", strings,
+                        "filePaths", strings,
+                        "directoryPaths", strings
+                ),
+                "required", List.of("fileNames", "extensions", "filePaths", "directoryPaths"),
+                "additionalProperties", false
+        );
     }
 
     @Test
@@ -143,30 +147,7 @@ class GetAccessPolicyToolTest {
 
     @Test
     void shouldReturnNormalizedGlobalAndSeparateProjectRules() {
-        PolicyRules global = new PolicyRules(
-                List.of(".env"),
-                List.of(".log"),
-                List.of("./config/local.json"),
-                List.of("private/")
-        );
-        PolicyRules first = new PolicyRules(
-                List.of("secret.txt"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-        PolicyRules second = new PolicyRules(
-                List.of(),
-                List.of(".tmp"),
-                List.of(),
-                List.of()
-        );
-        GetAccessPolicyTool tool = new GetAccessPolicyTool(
-                new PolicyConfiguration(
-                        global,
-                        Map.of("first", first, "second", second)
-                )
-        );
+        GetAccessPolicyTool tool = getAccessPolicyTool();
 
         assertEquals(
                 Map.of(
@@ -192,6 +173,33 @@ class GetAccessPolicyToolTest {
                         )
                 ),
                 call(tool).structuredContent()
+        );
+    }
+
+    private static GetAccessPolicyTool getAccessPolicyTool() {
+        PolicyRules global = new PolicyRules(
+                List.of(".env"),
+                List.of(".log"),
+                List.of("./config/local.json"),
+                List.of("private/")
+        );
+        PolicyRules first = new PolicyRules(
+                List.of("secret.txt"),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+        PolicyRules second = new PolicyRules(
+                List.of(),
+                List.of(".tmp"),
+                List.of(),
+                List.of()
+        );
+        return new GetAccessPolicyTool(
+                new PolicyConfiguration(
+                        global,
+                        Map.of("first", first, "second", second)
+                )
         );
     }
 

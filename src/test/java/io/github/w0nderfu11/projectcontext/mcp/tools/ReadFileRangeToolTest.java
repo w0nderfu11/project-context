@@ -588,28 +588,7 @@ class ReadFileRangeToolTest {
                 "excluded content"
         );
 
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", tempDir)
-        );
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("blocked.java"),
-                List.of()
-        );
-        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
-                registry,
-                new PolicyConfiguration(
-                        PolicyRules.empty(),
-                        Map.of("project", rules)
-                )
-        );
-        ReadFileRangeTool readFileRangeTool = new ReadFileRangeTool(
-                new ReadFileService(
-                        registry,
-                        accessPolicy
-                )
-        );
+        ReadFileRangeTool readFileRangeTool = getReadFileRangeTool();
 
         McpSchema.CallToolResult result = call(
                 readFileRangeTool,
@@ -627,6 +606,31 @@ class ReadFileRangeToolTest {
         );
         assertEquals(1, result.content().size());
         assertNull(result.structuredContent());
+    }
+
+    private ReadFileRangeTool getReadFileRangeTool() throws IOException {
+        ProjectRegistry registry = new ProjectRegistry(
+                Map.of("project", tempDir)
+        );
+        PolicyRules rules = new PolicyRules(
+                List.of(),
+                List.of(),
+                List.of("blocked.java"),
+                List.of()
+        );
+        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
+                registry,
+                new PolicyConfiguration(
+                        PolicyRules.empty(),
+                        Map.of("project", rules)
+                )
+        );
+        return new ReadFileRangeTool(
+                new ReadFileService(
+                        registry,
+                        accessPolicy
+                )
+        );
     }
 
     private ReadFileRangeTool tool() throws IOException {

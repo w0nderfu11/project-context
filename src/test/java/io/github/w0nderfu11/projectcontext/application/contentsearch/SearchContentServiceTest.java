@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+@SuppressWarnings("UnnecessaryUnicodeEscape")
 class SearchContentServiceTest {
 
     private static final List<String> EXTENSIONS = List.of("txt");
@@ -370,9 +371,10 @@ class SearchContentServiceTest {
         write(
                 root,
                 "a.TXT",
-                "  \u0422\u041e\u0427\u041a\u0410.+ \u0442\u043e\u0447\u043a\u0430.+  \n"
-                        + "\u0422\u043e\u0447\u043a\u0430123\n"
-                        + "\u0442\u043e\u0447\u043a\u0430"
+                """
+                          \u0422\u041e\u0427\u041a\u0410.+ \u0442\u043e\u0447\u043a\u0430.+ \s
+                        \u0422\u043e\u0447\u043a\u0430123
+                        \u0442\u043e\u0447\u043a\u0430"""
         );
 
         ContentSearchResult literal = search(service, "\u0422\u043e\u0447\u043a\u0430.+");
@@ -1427,26 +1429,7 @@ class SearchContentServiceTest {
         write(root, "nested/ignored.txt", "X");
         write(root, "a.log", "X");
         Path visible = write(root, "visible.txt", "X");
-        PolicyRules global = new PolicyRules(
-                List.of("hidden.txt"),
-                List.of(".log"),
-                List.of(),
-                List.of()
-        );
-        PolicyRules project = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("nested/ignored.txt"),
-                List.of("private")
-        );
-
-        SearchContentService service = new SearchContentService(
-                registry,
-                new ProjectAccessPolicy(
-                        registry,
-                        new PolicyConfiguration(global, Map.of("project", project))
-                )
-        );
+        SearchContentService service = getSearchContentService(registry);
 
         ContentSearchResult result = service.search(
                 "project",
@@ -1468,6 +1451,29 @@ class SearchContentServiceTest {
         assertThrows(
                 ProjectAccessDeniedException.class,
                 () -> from(service, root.resolve("private/deep"))
+        );
+    }
+
+    private static SearchContentService getSearchContentService(ProjectRegistry registry) {
+        PolicyRules global = new PolicyRules(
+                List.of("hidden.txt"),
+                List.of(".log"),
+                List.of(),
+                List.of()
+        );
+        PolicyRules project = new PolicyRules(
+                List.of(),
+                List.of(),
+                List.of("nested/ignored.txt"),
+                List.of("private")
+        );
+
+        return new SearchContentService(
+                registry,
+                new ProjectAccessPolicy(
+                        registry,
+                        new PolicyConfiguration(global, Map.of("project", project))
+                )
         );
     }
 
@@ -1511,6 +1517,20 @@ class SearchContentServiceTest {
         Files.createDirectory(root.resolve("private"));
         write(root, "hidden.txt", "X");
         Path visible = write(root, "z.txt", "X");
+        SearchContentService service = getSearchContentService(registry, visible);
+
+        ContentSearchResult result = search(service, "X");
+
+        assertEquals(1, result.summary().filesScanned());
+        assertEquals(
+                visible.toString(),
+                result.files().getFirst().filePath()
+        );
+        assertEquals(new Skipped(1, 0, 0, 1), result.summary().skipped());
+        assertTrue(result.summary().truncated());
+    }
+
+    private static SearchContentService getSearchContentService(ProjectRegistry registry, Path visible) {
         PolicyRules rules = new PolicyRules(
                 List.of("file-only.txt", "hidden.txt"),
                 List.of(),
@@ -1522,7 +1542,7 @@ class SearchContentServiceTest {
                 new PolicyConfiguration(rules, Map.of())
         );
 
-        SearchContentService service = new SearchContentService(
+        return new SearchContentService(
                 registry,
                 policy,
                 System::nanoTime,
@@ -1539,16 +1559,6 @@ class SearchContentServiceTest {
                     }
                 }
         );
-
-        ContentSearchResult result = search(service, "X");
-
-        assertEquals(1, result.summary().filesScanned());
-        assertEquals(
-                visible.toString(),
-                result.files().getFirst().filePath()
-        );
-        assertEquals(new Skipped(1, 0, 0, 1), result.summary().skipped());
-        assertTrue(result.summary().truncated());
     }
 
     @Test
@@ -1588,7 +1598,7 @@ class SearchContentServiceTest {
                 new Skipped(0, 0, 0, 0),
                 result.summary().skipped()
         );
-        assertEquals(false, result.summary().truncated());
+        assertFalse(result.summary().truncated());
         assertTrue(result.summary().limitReasons().isEmpty());
     }
 
@@ -1620,7 +1630,7 @@ class SearchContentServiceTest {
                 new Skipped(1, 0, 0, 1),
                 result.summary().skipped()
         );
-        assertEquals(true, result.summary().truncated());
+        assertTrue(result.summary().truncated());
         assertTrue(result.summary().limitReasons().isEmpty());
     }
 
@@ -1635,7 +1645,7 @@ class SearchContentServiceTest {
 
         try (
                 FileChannel channel = FileChannel.open(locked, StandardOpenOption.WRITE);
-                FileLock lock = channel.lock()
+                FileLock ignored = channel.lock()
         ) {
             ContentSearchResult result = search(service, "X");
 
@@ -1898,11 +1908,11 @@ class SearchContentServiceTest {
         );
     }
 
-    private ContentSearchResult from(
+    private void from(
             SearchContentService service,
             Path directory
     ) throws IOException {
-        return service.search(
+        service.search(
                 "project",
                 "X",
                 EXTENSIONS,

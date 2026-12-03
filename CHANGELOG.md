@@ -6,10 +6,65 @@ in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
-Versions prior to 1.0.0 represent pre-release development
-milestones recorded in the Maven project configuration.
+Versions prior to 1.0.0 represent development milestones.
 
 ## [Unreleased]
+
+## [0.8.5] - 2026-12-03
+
+### Added
+- Persistent project registration through external JSON configuration.
+- Local project configuration management for adding and removing
+  registered projects.
+- Immutable project configuration snapshots with deterministic
+  project ordering.
+- Shared typed JSON configuration persistence through
+  `JsonConfigurationStore`.
+- Centralized project registration validation through
+  `ProjectRegistrationValidator`.
+
+### Changed
+- Replaced hardcoded project registrations with `config/projects.json`.
+- Decoupled configuration file locations from registered project roots.
+- Loaded project registrations and access policies from the application's
+  working directory at startup.
+- Migrated policy configuration persistence to the shared JSON store.
+- Preserved active project registry and access policy snapshots until
+  application restart.
+- Published local configuration changes in memory only after successful
+  persistence.
+- Preserved all 11 existing read-only MCP tool contracts.
+- Refined internal service and test implementations.
+
+### Fixed
+- Eliminated redundant project registry initialization during
+  configuration validation at startup.
+
+### Security
+- Enforced strict JSON parsing, configuration path validation,
+  and symbolic link restrictions for both configuration stores.
+- Preserved atomic configuration file replacement and temporary
+  file cleanup on save failures.
+- Prevented startup when required configuration files are missing,
+  invalid, or inconsistent with registered projects.
+- Rejected removal of project registrations referenced by the
+  persisted access policy.
+- Kept project registration and access policy management local,
+  without exposing configuration mutation through MCP.
+- Documented configuration protection requirements, restart semantics,
+  and limitations of concurrent configuration updates in `SECURITY.md`.
+
+### Testing
+- Added shared JSON persistence, project configuration, project
+  configuration management, and application startup tests.
+- Verified configuration validation, immutable snapshots, persistence
+  failure handling, and concurrent updates within a configuration service.
+- Verified all 11 MCP tools through live MCP execution.
+- Verified multi-project registration, global and per-project access
+  policies, project boundary isolation, and configuration application
+  after restart through live MCP execution.
+- 634 tests, 586 passed, 48 skipped, zero failures and errors
+  in the local Windows test run.
 
 ## [0.8.0] - 2026-12-02
 
