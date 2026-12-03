@@ -424,42 +424,23 @@ public final class SearchContentTool {
             return "Invalid content search arguments";
         }
 
-        if (message.equals("Invalid projectName")) {
-            return "projectName must be a non-blank string";
-        }
+        return switch (message) {
+            case "Invalid projectName" -> "projectName must be a non-blank string";
+            case "Invalid query", "query must contain 1 to 1024 characters and not be blank" ->
+                    "query must be a non-blank string of at most 1024 UTF-16 code units";
+            case "Invalid extensions", "extensions must not be empty",
+                 "Expected a file extension without a leading dot or wildcards" ->
+                    "extensions must contain valid file extensions";
+            case "Invalid directoryPath", "requestedPath must be absolute",
+                 "requestedPath must not contain '..' segments", "directoryPath must point to a directory" ->
+                    "directoryPath must identify an absolute project directory";
+            case "Invalid contextLines", "contextLines must be between 0 and 5" ->
+                    "contextLines must be an integer between 0 and 5";
+            case "Invalid matchMode" -> "matchMode must be LITERAL or REGEX";
+            case "Invalid or unsupported regular expression" -> "Invalid or unsupported regular expression";
+            default -> "Invalid project or content search arguments";
+        };
 
-        if (message.equals("Invalid query")
-                || message.equals("query must contain 1 to 1024 characters and not be blank")) {
-            return "query must be a non-blank string of at most 1024 UTF-16 code units";
-        }
-
-        if (message.equals("Invalid extensions")
-                || message.equals("extensions must not be empty")
-                || message.equals("Expected a file extension without a leading dot or wildcards")) {
-            return "extensions must contain valid file extensions";
-        }
-
-        if (message.equals("Invalid directoryPath")
-                || message.equals("requestedPath must be absolute")
-                || message.equals("requestedPath must not contain '..' segments")
-                || message.equals("directoryPath must point to a directory")) {
-            return "directoryPath must identify an absolute project directory";
-        }
-
-        if (message.equals("Invalid contextLines")
-                || message.equals("contextLines must be between 0 and 5")) {
-            return "contextLines must be an integer between 0 and 5";
-        }
-
-        if (message.equals("Invalid matchMode")) {
-            return "matchMode must be LITERAL or REGEX";
-        }
-
-        if (message.equals("Invalid or unsupported regular expression")) {
-            return "Invalid or unsupported regular expression";
-        }
-
-        return "Invalid project or content search arguments";
     }
 
     private static McpSchema.CallToolResult error(String message) {

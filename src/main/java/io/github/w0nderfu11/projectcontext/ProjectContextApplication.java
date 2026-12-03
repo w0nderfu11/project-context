@@ -1,4 +1,3 @@
-
 package io.github.w0nderfu11.projectcontext;
 
 import io.github.w0nderfu11.projectcontext.application.ListProjectsService;
@@ -11,39 +10,31 @@ import io.github.w0nderfu11.projectcontext.application.reading.ReadFileService;
 import io.github.w0nderfu11.projectcontext.application.tree.GetCurrentTreeService;
 import io.github.w0nderfu11.projectcontext.mcp.McpHttpTransport;
 import io.github.w0nderfu11.projectcontext.mcp.ProjectContextMcpServer;
-import io.github.w0nderfu11.projectcontext.mcp.tools.BatchReadRangeTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.BatchReadTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.GetAccessPolicyTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.GetCurrentTreeTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.GetFileMetadataTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.ListProjectsTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.PingTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileRangeTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.ReadFileTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.SearchContentTool;
-import io.github.w0nderfu11.projectcontext.mcp.tools.SearchTool;
+import io.github.w0nderfu11.projectcontext.mcp.tools.*;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfigurationStore;
 import io.github.w0nderfu11.projectcontext.registry.ProjectRegistry;
+import io.github.w0nderfu11.projectcontext.registry.config.ProjectConfiguration;
+import io.github.w0nderfu11.projectcontext.registry.config.ProjectConfigurationStore;
 import io.github.w0nderfu11.projectcontext.server.JettyServer;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Map;
 
 public final class ProjectContextApplication {
 
     public static void main(String[] args) throws Exception {
-        ProjectRegistry projectRegistry = new ProjectRegistry(
-                Map.of(
-                        "project-context",
-                        Path.of("D:/Tools and Programs/IntelliJ IDEA 2026.3.0.1/projects/project-context")
-                )
+        Path configurationDirectory = Path.of("config");
+
+        ProjectRegistry projectRegistry = loadProjectRegistry(
+                configurationDirectory.resolve("projects.json")
         );
 
-        PolicyConfiguration configuration =
-                loadPolicyConfiguration(projectRegistry);
+        PolicyConfiguration configuration = loadPolicyConfiguration(
+                projectRegistry,
+                configurationDirectory.resolve("policy.json")
+        );
 
         ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
                 projectRegistry,
@@ -149,16 +140,30 @@ public final class ProjectContextApplication {
         }
     }
 
-    static PolicyConfiguration loadPolicyConfiguration(
-            ProjectRegistry projectRegistry
+    static ProjectRegistry loadProjectRegistry(
+            Path configurationPath
     ) throws IOException {
-        Path configurationPath = projectRegistry.getRoot("project-context")
-                .resolve("config/policy.json");
 
-        PolicyConfigurationStore store = new PolicyConfigurationStore(
-                projectRegistry,
-                configurationPath
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(configurationPath);
+
+        ProjectConfiguration configuration = store.load();
+
+        return new ProjectRegistry(
+                configuration.toProjectPaths()
         );
+    }
+
+    static PolicyConfiguration loadPolicyConfiguration(
+            ProjectRegistry projectRegistry,
+            Path configurationPath
+    ) throws IOException {
+
+        PolicyConfigurationStore store =
+                new PolicyConfigurationStore(
+                        projectRegistry,
+                        configurationPath
+                );
 
         return store.load();
     }

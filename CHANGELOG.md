@@ -6,12 +6,77 @@ in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 
-Versions prior to 1.0.0 represent pre-release development
-milestones recorded in the Maven project configuration.
+Versions prior to 1.0.0 represent development milestones.
 
-## [Unreleased]
+## Unreleased
 
-## [0.8.0] - 2026-12-02
+## 0.8.5 - 2026-12-03
+
+### Added
+- Persistent project registration through external JSON configuration.
+- Local project configuration management for adding and removing
+  registered projects.
+- Immutable project configuration snapshots with deterministic
+  project ordering.
+- Shared typed JSON configuration persistence through
+  `JsonConfigurationStore`.
+- Centralized project registration validation through
+  `ProjectRegistrationValidator`.
+
+### Changed
+- Replaced hardcoded project registrations with `config/projects.json`.
+- Decoupled configuration file locations from registered project roots.
+- Loaded project registrations and access policies from the application's
+  working directory at startup.
+- Migrated policy configuration persistence to the shared JSON store.
+- Preserved active project registry and access policy snapshots until
+  application restart.
+- Published local configuration changes in memory only after successful
+  persistence.
+- Preserved all 11 existing read-only MCP tool contracts.
+- Refined internal service and test implementations.
+- Completed the persistent configuration backend for future GUI
+  integration.
+
+### Fixed
+- Eliminated redundant project registry initialization during
+  configuration validation at startup.
+- Allowed removal of stale project registrations when their
+  root directories no longer exist.
+- Decoupled access policy reference validation from filesystem
+  availability while preserving validation of remaining projects.
+
+### Security
+- Enforced strict JSON parsing, configuration path validation,
+  and symbolic link restrictions for both configuration stores.
+- Preserved atomic configuration file replacement and temporary
+  file cleanup on save failures.
+- Prevented startup when required configuration files are missing,
+  invalid, or inconsistent with registered projects.
+- Rejected removal of project registrations referenced by the
+  persisted access policy.
+- Preserved access policy integrity when removing stale project
+  registrations.
+- Kept project registration and access policy management local,
+  without exposing configuration mutation through MCP.
+- Documented configuration protection requirements, restart semantics,
+  and limitations of concurrent configuration updates in `SECURITY.md`.
+
+### Testing
+- Added shared JSON persistence, project configuration, project
+  configuration management, and application startup tests.
+- Verified configuration validation, immutable snapshots, persistence
+  failure handling, and concurrent updates within a configuration service.
+- Added five regression tests covering stale project registration
+  removal, remaining project validation, and access policy integrity.
+- Verified all 11 MCP tools through live MCP execution.
+- Verified multi-project registration, global and per-project access
+  policies, project boundary isolation, and configuration application
+  after restart through live MCP execution.
+- 639 tests, 591 passed, 48 skipped, zero failures and errors
+  in the local Windows test run.
+
+## 0.8.0 - 2026-12-02
 
 ### Added
 - File metadata retrieval through the `get_file_metadata` MCP tool.
@@ -79,7 +144,7 @@ milestones recorded in the Maven project configuration.
 - 24 live E2E scenarios passed, 2 not tested, zero failures.
 - 572 tests, 526 passed, 46 skipped, zero failures and errors.
 
-## [0.7.9] - 2026-11-23
+## 0.7.9 - 2026-11-23
 
 ### Added
 - Centralized filesystem access policy for registered projects.
@@ -123,7 +188,7 @@ milestones recorded in the Maven project configuration.
 - Validated access policy behavior through live MCP execution.
 - 384 tests, 344 passed, 40 skipped, zero failures and errors.
 
-## [0.7.6] - 2026-11-20
+## 0.7.6 - 2026-11-20
 
 ### Added
 - Centralized filesystem path resolution through
@@ -145,7 +210,7 @@ milestones recorded in the Maven project configuration.
 ### Testing
 - Added filesystem security and regression tests.
 
-## [0.7.0] - 2026-11-19
+## 0.7.0 - 2026-11-19
 
 ### Added
 - Project discovery through the `list_projects` MCP tool.
@@ -177,7 +242,7 @@ milestones recorded in the Maven project configuration.
 - Expanded MCP-over-HTTP integration coverage.
 - Verified batch operations through live MCP execution.
 
-## [0.6.0] - 2026-08-19
+## 0.6.0 - 2026-08-19
 
 ### Added
 - Recursive project file search through the `search` MCP tool.
@@ -198,7 +263,7 @@ milestones recorded in the Maven project configuration.
 - Added file search and directory listing service tests.
 - Expanded MCP-over-HTTP integration coverage.
 
-## [0.5.0] - 2026-08-17
+## 0.5.0 - 2026-08-17
 
 ### Added
 - Secure file reading through the `read_file` MCP tool.
@@ -215,7 +280,7 @@ milestones recorded in the Maven project configuration.
 ### Testing
 - Added file reading service and MCP-over-HTTP integration tests.
 
-## [0.4.0] - 2026-08-17
+## 0.4.0 - 2026-08-17
 
 ### Added
 - Immutable multi-project registry.
@@ -240,7 +305,7 @@ milestones recorded in the Maven project configuration.
 - Added comprehensive project registry contract tests.
 - Expanded ping tool contract coverage.
 
-## [0.3.0] - 2026-08-16
+## 0.3.0 - 2026-08-16
 
 ### Changed
 - Refined application bootstrap and MCP server lifecycle.
@@ -253,7 +318,7 @@ milestones recorded in the Maven project configuration.
 ### Testing
 - Expanded MCP initialization and tool execution coverage.
 
-## [0.2.5] - 2026-08-16
+## 0.2.5 - 2026-08-16
 
 ### Changed
 - Hardened MCP server and HTTP transport integration.
@@ -266,7 +331,7 @@ milestones recorded in the Maven project configuration.
 - Improved HTTP transport integration coverage.
 - Added Jetty lifecycle and graceful shutdown tests.
 
-## [0.2.1-SNAPSHOT] - 2026-08-16
+## 0.2.1-SNAPSHOT - 2026-08-16
 
 ### Changed
 - Hardened Jetty HTTP server lifecycle.
@@ -280,7 +345,7 @@ milestones recorded in the Maven project configuration.
 - Added dynamic port and invalid configuration tests.
 - Expanded server lifecycle test coverage.
 
-## [0.2.0-SNAPSHOT] - 2026-08-16
+## 0.2.0-SNAPSHOT - 2026-08-16
 
 ### Added
 - Initial end-to-end MCP server implementation.
@@ -296,7 +361,7 @@ milestones recorded in the Maven project configuration.
 - Verified MCP initialization over HTTP.
 - Verified live MCP tool invocation through an OpenAI tunnel.
 
-## [0.1.0-SNAPSHOT] - 2026-08-11
+## 0.1.0-SNAPSHOT - 2026-08-11
 
 ### Added
 - Initial Project Context Maven project structure.

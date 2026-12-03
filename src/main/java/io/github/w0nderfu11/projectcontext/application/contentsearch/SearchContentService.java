@@ -191,6 +191,7 @@ public final class SearchContentService {
                 checkDeadline.run();
                 Iterator<Entry> entries = directories.peek();
 
+                assert entries != null;
                 if (!entries.hasNext()) {
                     directories.pop();
                     continue;
@@ -234,7 +235,6 @@ public final class SearchContentService {
                         result.recordUnreadableFile();
                     }
                 } catch (ProjectPathViolationException ignored) {
-                    continue;
                 } catch (IOException | SecurityException e) {
                     if (accessPolicy.isExcludedFromDiagnostics(
                             projectName,

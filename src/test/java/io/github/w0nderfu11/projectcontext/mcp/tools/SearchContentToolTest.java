@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+@SuppressWarnings("UnnecessaryUnicodeEscape")
 class SearchContentToolTest {
 
     @TempDir
@@ -132,10 +133,7 @@ class SearchContentToolTest {
                 properties.at("/matchMode/enum")
         );
         assertEquals("boolean", properties.at("/caseSensitive/type").textValue());
-        assertEquals(
-                false,
-                properties.at("/caseSensitive/default").booleanValue()
-        );
+        assertFalse(properties.at("/caseSensitive/default").booleanValue());
         assertEquals("integer", properties.at("/contextLines/type").textValue());
         assertEquals(0, properties.at("/contextLines/minimum").intValue());
         assertEquals(5, properties.at("/contextLines/maximum").intValue());

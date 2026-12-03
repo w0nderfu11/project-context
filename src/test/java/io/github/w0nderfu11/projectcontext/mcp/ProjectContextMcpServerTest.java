@@ -37,7 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@SuppressWarnings("UnnecessaryUnicodeEscape")
 class ProjectContextMcpServerTest {
 
     private static final String VERSION_RESOURCE = "/project-context.properties";
@@ -401,23 +403,27 @@ class ProjectContextMcpServerTest {
     }
 
     @Test
-    void shouldRejectNullGetAccessPolicyTool() throws IOException {
+    void shouldRejectNullGetAccessPolicyTool() {
         NullPointerException exception = assertThrows(
                 NullPointerException.class,
-                () -> new ProjectContextMcpServer(
-                        new McpHttpTransport(),
-                        new PingTool(new PingService()),
-                        listProjectsTool(),
-                        readFileTool(),
-                        readFileRangeTool(),
-                        batchReadTool(),
-                        batchReadRangeTool(),
-                        getCurrentTreeTool(),
-                        searchTool(),
-                        null,
-                        getFileMetadataTool(),
-                        searchContentTool()
-                )
+                () -> {
+                    try (ProjectContextMcpServer ignored = new ProjectContextMcpServer(
+                            new McpHttpTransport(),
+                            new PingTool(new PingService()),
+                            listProjectsTool(),
+                            readFileTool(),
+                            readFileRangeTool(),
+                            batchReadTool(),
+                            batchReadRangeTool(),
+                            getCurrentTreeTool(),
+                            searchTool(),
+                            null,
+                            getFileMetadataTool(),
+                            searchContentTool()
+                    )) {
+                        fail("Expected constructor to reject the null tool");
+                    }
+                }
         );
 
         assertEquals(
@@ -427,23 +433,27 @@ class ProjectContextMcpServerTest {
     }
 
     @Test
-    void shouldRejectNullGetFileMetadataTool() throws IOException {
+    void shouldRejectNullGetFileMetadataTool() {
         NullPointerException exception = assertThrows(
                 NullPointerException.class,
-                () -> new ProjectContextMcpServer(
-                        new McpHttpTransport(),
-                        new PingTool(new PingService()),
-                        listProjectsTool(),
-                        readFileTool(),
-                        readFileRangeTool(),
-                        batchReadTool(),
-                        batchReadRangeTool(),
-                        getCurrentTreeTool(),
-                        searchTool(),
-                        getAccessPolicyTool(),
-                        null,
-                        searchContentTool()
-                )
+                () -> {
+                    try (ProjectContextMcpServer ignored = new ProjectContextMcpServer(
+                            new McpHttpTransport(),
+                            new PingTool(new PingService()),
+                            listProjectsTool(),
+                            readFileTool(),
+                            readFileRangeTool(),
+                            batchReadTool(),
+                            batchReadRangeTool(),
+                            getCurrentTreeTool(),
+                            searchTool(),
+                            getAccessPolicyTool(),
+                            null,
+                            searchContentTool()
+                    )) {
+                        fail("Expected constructor to reject the null tool");
+                    }
+                }
         );
 
         assertEquals(
@@ -453,23 +463,27 @@ class ProjectContextMcpServerTest {
     }
 
     @Test
-    void shouldRejectNullSearchContentTool() throws IOException {
+    void shouldRejectNullSearchContentTool() {
         NullPointerException exception = assertThrows(
                 NullPointerException.class,
-                () -> new ProjectContextMcpServer(
-                        new McpHttpTransport(),
-                        new PingTool(new PingService()),
-                        listProjectsTool(),
-                        readFileTool(),
-                        readFileRangeTool(),
-                        batchReadTool(),
-                        batchReadRangeTool(),
-                        getCurrentTreeTool(),
-                        searchTool(),
-                        getAccessPolicyTool(),
-                        getFileMetadataTool(),
-                        null
-                )
+                () -> {
+                    try (ProjectContextMcpServer ignored = new ProjectContextMcpServer(
+                            new McpHttpTransport(),
+                            new PingTool(new PingService()),
+                            listProjectsTool(),
+                            readFileTool(),
+                            readFileRangeTool(),
+                            batchReadTool(),
+                            batchReadRangeTool(),
+                            getCurrentTreeTool(),
+                            searchTool(),
+                            getAccessPolicyTool(),
+                            getFileMetadataTool(),
+                            null
+                    )) {
+                        fail("Expected constructor to reject the null tool");
+                    }
+                }
         );
 
         assertEquals(

@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -36,36 +35,11 @@ public final class ProjectRegistry {
 
         for (Map.Entry<String, Path> entry : projects.entrySet()) {
             String name = entry.getKey();
-            Path path = entry.getValue();
 
-            Objects.requireNonNull(name, "project name must not be null");
-            Objects.requireNonNull(path, "project path must not be null");
-
-            if (name.isBlank()) {
-                throw new IllegalArgumentException(
-                        "project name must not be blank"
-                );
-            }
-
-            if (!path.isAbsolute()) {
-                throw new IllegalArgumentException(
-                        "project path must be absolute: " + path
-                );
-            }
-
-            if (!Files.exists(path)) {
-                throw new IllegalArgumentException(
-                        "project path does not exist: " + path
-                );
-            }
-
-            if (!Files.isDirectory(path)) {
-                throw new IllegalArgumentException(
-                        "project path must be a directory: " + path
-                );
-            }
-
-            Path realPath = path.toRealPath();
+            Path realPath = ProjectRegistrationValidator.validateAndResolve(
+                    name,
+                    entry.getValue()
+            );
 
             registeredArtifacts.put(
                     name,

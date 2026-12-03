@@ -5,6 +5,7 @@ import io.github.w0nderfu11.projectcontext.registry.ProjectRegistry;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 public record PolicyConfiguration(
@@ -51,6 +52,38 @@ public record PolicyConfiguration(
                 "projectRegistry must not be null"
         );
 
-        projects.keySet().forEach(projectRegistry::getRoot);
+        validateProjectNames(
+                Set.copyOf(projectRegistry.getProjectNames())
+        );
+    }
+
+    void validateProjectNames(Set<String> projectNames) {
+        Objects.requireNonNull(
+                projectNames,
+                "projectNames must not be null"
+        );
+
+        for (String name : projects.keySet()) {
+            validateProjectName(name, projectNames);
+        }
+    }
+
+    static void validateProjectName(
+            String name,
+            Set<String> projectNames
+    ) {
+        Objects.requireNonNull(name, "project name must not be null");
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "project name must not be blank"
+            );
+        }
+
+        if (!projectNames.contains(name)) {
+            throw new IllegalArgumentException(
+                    "project is not registered: " + name
+            );
+        }
     }
 }
