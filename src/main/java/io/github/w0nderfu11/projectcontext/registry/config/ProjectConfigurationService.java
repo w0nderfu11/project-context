@@ -2,7 +2,6 @@ package io.github.w0nderfu11.projectcontext.registry.config;
 
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.policy.config.PolicyConfigurationStore;
-import io.github.w0nderfu11.projectcontext.registry.ProjectRegistry;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -93,12 +92,9 @@ public final class ProjectConfigurationService {
     private void validateProjectRemoval(String name)
             throws IOException {
 
-        ProjectRegistry registry =
-                new ProjectRegistry(configuration.toProjectPaths());
-
         PolicyConfigurationStore policyStore =
-                new PolicyConfigurationStore(
-                        registry,
+                PolicyConfigurationStore.forProjectNames(
+                        configuration.projects().keySet(),
                         policyConfigurationPath
                 );
 

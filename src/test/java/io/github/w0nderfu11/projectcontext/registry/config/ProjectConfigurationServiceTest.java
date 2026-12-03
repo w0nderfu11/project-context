@@ -635,4 +635,238 @@ class ProjectConfigurationServiceTest {
 
         store.save(configuration);
     }
+
+    @Test
+    void shouldRemoveProjectWhoseDirectoryNoLongerExists()
+            throws IOException {
+
+        Path first = createProject("first");
+        Path second = createProject("second");
+
+        ProjectConfigurationStore store = store(
+                new ProjectConfiguration(
+                        Map.of(
+                                "first", first.toString(),
+                                "second", second.toString()
+                        )
+                )
+        );
+
+        ProjectConfigurationService service = service(store);
+
+        PolicyConfiguration policy = new PolicyConfiguration(
+                PolicyRules.empty(),
+                Map.of(
+                        "second",
+                        new PolicyRules(
+                                List.of("secret.txt"),
+                                List.of(),
+                                List.of(),
+                                List.of()
+                        )
+                )
+        );
+
+        savePolicy(policy);
+
+        byte[] originalPolicy = Files.readAllBytes(policyPath());
+
+        Files.delete(first);
+
+        service.removeProject("first");
+
+        assertEquals(
+                Map.of("second", second.toString()),
+                service.getConfiguration().projects()
+        );
+
+        assertEquals(
+                service.getConfiguration(),
+                store.load()
+        );
+
+        assertFalse(Files.exists(first));
+        assertTrue(Files.isDirectory(second));
+
+        assertArrayEquals(
+                originalPolicy,
+                Files.readAllBytes(policyPath())
+        );
+    }
+
+    @Test
+    void shouldRemoveLastProjectWhoseDirectoryNoLongerExists()
+            throws IOException {
+
+        Path project = createProject("first");
+
+        ProjectConfigurationStore store = store(
+                new ProjectConfiguration(
+                        Map.of("first", project.toString())
+                )
+        );
+
+        ProjectConfigurationService service = service(store);
+
+        Files.delete(project);
+
+        service.removeProject("first");
+
+        assertEquals(
+                ProjectConfiguration.empty(),
+                service.getConfiguration()
+        );
+
+        assertEquals(
+                ProjectConfiguration.empty(),
+                store.load()
+        );
+
+        assertFalse(Files.exists(project));
+    }
+
+    @Test
+    void shouldRejectMissingProjectRemovalWhenReferencedByPolicy()
+            throws IOException {
+
+        Path project = createProject("first");
+
+        ProjectConfigurationStore store = store(
+                new ProjectConfiguration(
+                        Map.of("first", project.toString())
+                )
+        );
+
+        ProjectConfigurationService service = service(store);
+        ProjectConfiguration snapshot = service.getConfiguration();
+
+        savePolicy(
+                new PolicyConfiguration(
+                        PolicyRules.empty(),
+                        Map.of("first", PolicyRules.empty())
+                )
+        );
+
+        byte[] originalProjects = Files.readAllBytes(projectsPath());
+        byte[] originalPolicy = Files.readAllBytes(policyPath());
+
+        Files.delete(project);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeProject("first")
+        );
+
+        assertEquals(
+                "project has an access policy configuration: first",
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+
+        assertArrayEquals(
+                originalProjects,
+                Files.readAllBytes(projectsPath())
+        );
+
+        assertArrayEquals(
+                originalPolicy,
+                Files.readAllBytes(policyPath())
+        );
+    }
+
+    @Test
+    void shouldRejectRemovalWhenRemainingProjectDirectoryIsMissing()
+            throws IOException {
+
+        Path first = createProject("first");
+        Path second = createProject("second");
+
+        ProjectConfigurationStore store = store(
+                new ProjectConfiguration(
+                        Map.of(
+                                "first", first.toString(),
+                                "second", second.toString()
+                        )
+                )
+        );
+
+        ProjectConfigurationService service = service(store);
+        ProjectConfiguration snapshot = service.getConfiguration();
+
+        byte[] originalProjects = Files.readAllBytes(projectsPath());
+        byte[] originalPolicy = Files.readAllBytes(policyPath());
+
+        Files.delete(second);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeProject("first")
+        );
+
+        assertEquals(
+                "project path does not exist: " + second,
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+
+        assertArrayEquals(
+                originalProjects,
+                Files.readAllBytes(projectsPath())
+        );
+
+        assertArrayEquals(
+                originalPolicy,
+                Files.readAllBytes(policyPath())
+        );
+    }
+
+    @Test
+    void shouldRejectRemovalWhenPolicyReferencesUnregisteredProject()
+            throws IOException {
+
+        Path project = createProject("first");
+
+        ProjectConfigurationStore store = store(
+                new ProjectConfiguration(
+                        Map.of("first", project.toString())
+                )
+        );
+
+        ProjectConfigurationService service = service(store);
+        ProjectConfiguration snapshot = service.getConfiguration();
+
+        savePolicy(
+                new PolicyConfiguration(
+                        PolicyRules.empty(),
+                        Map.of("unknown", PolicyRules.empty())
+                )
+        );
+
+        byte[] originalProjects = Files.readAllBytes(projectsPath());
+        byte[] originalPolicy = Files.readAllBytes(policyPath());
+
+        IOException exception = assertThrows(
+                IOException.class,
+                () -> service.removeProject("first")
+        );
+
+        assertEquals(
+                "Invalid policy configuration: project is not registered: unknown",
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+
+        assertArrayEquals(
+                originalProjects,
+                Files.readAllBytes(projectsPath())
+        );
+
+        assertArrayEquals(
+                originalPolicy,
+                Files.readAllBytes(policyPath())
+        );
+    }
 }

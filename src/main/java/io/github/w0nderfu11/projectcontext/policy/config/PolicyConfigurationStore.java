@@ -8,20 +8,18 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Set;
 
 public final class PolicyConfigurationStore {
 
     private static final Logger log =
             LoggerFactory.getLogger(PolicyConfigurationStore.class);
 
-    private final ProjectRegistry projectRegistry;
+    private final Set<String> projectNames;
     private final JsonConfigurationStore<PolicyConfiguration> configurationStore;
 
     public PolicyConfigurationStore(ProjectRegistry projectRegistry) {
-        this.projectRegistry = Objects.requireNonNull(
-                projectRegistry,
-                "projectRegistry must not be null"
-        );
+        this.projectNames = registeredNames(projectRegistry);
         this.configurationStore = null;
     }
 
@@ -29,15 +27,34 @@ public final class PolicyConfigurationStore {
             ProjectRegistry projectRegistry,
             Path configurationPath
     ) {
-        this.projectRegistry = Objects.requireNonNull(
-                projectRegistry,
-                "projectRegistry must not be null"
+        this(configurationPath, registeredNames(projectRegistry));
+    }
+
+    private PolicyConfigurationStore(
+            Path configurationPath,
+            Set<String> projectNames
+    ) {
+        this.projectNames = Set.copyOf(
+                Objects.requireNonNull(
+                        projectNames,
+                        "projectNames must not be null"
+                )
         );
 
         this.configurationStore = new JsonConfigurationStore<>(
                 configurationPath,
                 PolicyConfiguration.class,
                 "Policy configuration"
+        );
+    }
+
+    public static PolicyConfigurationStore forProjectNames(
+            Set<String> projectNames,
+            Path configurationPath
+    ) {
+        return new PolicyConfigurationStore(
+                configurationPath,
+                projectNames
         );
     }
 
@@ -48,7 +65,8 @@ public final class PolicyConfigurationStore {
 
         try {
             PolicyConfiguration configuration = configurationStore.load();
-            configuration.validateProjects(projectRegistry);
+            configuration.validateProjectNames(projectNames);
+
             return configuration;
 
         } catch (IllegalArgumentException e) {
@@ -61,7 +79,7 @@ public final class PolicyConfigurationStore {
 
     public void save(PolicyConfiguration configuration) throws IOException {
         Objects.requireNonNull(configuration, "configuration must not be null");
-        configuration.validateProjects(projectRegistry);
+        configuration.validateProjectNames(projectNames);
 
         if (configurationStore == null) {
             throw new IOException(
@@ -74,6 +92,20 @@ public final class PolicyConfigurationStore {
     }
 
     void validateProject(String projectName) {
-        projectRegistry.getRoot(projectName);
+        PolicyConfiguration.validateProjectName(
+                projectName,
+                projectNames
+        );
+    }
+
+    private static Set<String> registeredNames(
+            ProjectRegistry projectRegistry
+    ) {
+        Objects.requireNonNull(
+                projectRegistry,
+                "projectRegistry must not be null"
+        );
+
+        return Set.copyOf(projectRegistry.getProjectNames());
     }
 }
