@@ -2038,7 +2038,6 @@ class ProjectContextMcpServerTest {
             URI endpoint,
             String sessionId
     ) {
-        //noinspection UastIncorrectHttpHeaderInspection
         return HttpRequest.newBuilder()
                 .uri(endpoint)
                 .header("Content-Type", "application/json")
@@ -2061,7 +2060,6 @@ class ProjectContextMcpServerTest {
             String sessionId,
             String body
     ) {
-        //noinspection UastIncorrectHttpHeaderInspection
         return HttpRequest.newBuilder()
                 .uri(endpoint)
                 .header("Content-Type", "application/json")

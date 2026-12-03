@@ -106,7 +106,7 @@ public final class ProjectContextMcpServer implements AutoCloseable {
 
     @Override
     public void close() {
-        server.close();
+        server.closeGracefully();
     }
 
     private static String projectVersion() {

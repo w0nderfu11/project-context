@@ -1,4 +1,4 @@
-package io.github.w0nderfu11.projectcontext;
+package io.github.w0nderfu11.projectcontext.server;
 
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessDeniedException;
 import io.github.w0nderfu11.projectcontext.policy.ProjectAccessPolicy;
@@ -19,7 +19,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class ProjectContextApplicationTest {
+class ServerLifecycleConfigurationTest {
 
     private static final String VALID_JSON = """
             {
@@ -42,7 +42,7 @@ class ProjectContextApplicationTest {
         writeConfiguration(VALID_JSON);
 
         PolicyConfiguration configuration =
-                ProjectContextApplication.loadPolicyConfiguration(
+                ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         policyPath()
                 );
@@ -82,7 +82,7 @@ class ProjectContextApplicationTest {
 
         assertEquals(
                 PolicyConfiguration.empty(),
-                ProjectContextApplication.loadPolicyConfiguration(
+                ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         policyPath()
                 )
@@ -97,7 +97,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 NoSuchFileException.class,
-                () -> ProjectContextApplication.loadPolicyConfiguration(
+                () -> ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         file
                 )
@@ -112,7 +112,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 IOException.class,
-                () -> ProjectContextApplication.loadPolicyConfiguration(
+                () -> ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         policyPath()
                 )
@@ -132,7 +132,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 IOException.class,
-                () -> ProjectContextApplication.loadPolicyConfiguration(
+                () -> ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         policyPath()
                 )
@@ -164,7 +164,7 @@ class ProjectContextApplicationTest {
         );
 
         ProjectRegistry registry =
-                ProjectContextApplication.loadProjectRegistry(
+                ServerLifecycleService.loadProjectRegistry(
                         projectsPath()
                 );
 
@@ -190,7 +190,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 NoSuchFileException.class,
-                () -> ProjectContextApplication.loadProjectRegistry(file)
+                () -> ServerLifecycleService.loadProjectRegistry(file)
         );
     }
 
@@ -202,7 +202,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 IOException.class,
-                () -> ProjectContextApplication.loadProjectRegistry(file)
+                () -> ServerLifecycleService.loadProjectRegistry(file)
         );
     }
 
@@ -217,7 +217,7 @@ class ProjectContextApplicationTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> ProjectContextApplication.loadProjectRegistry(file)
+                () -> ServerLifecycleService.loadProjectRegistry(file)
         );
 
         assertEquals(
@@ -251,7 +251,7 @@ class ProjectContextApplicationTest {
 
         assertThrows(
                 IOException.class,
-                () -> ProjectContextApplication.loadPolicyConfiguration(
+                () -> ServerLifecycleService.loadPolicyConfiguration(
                         registry,
                         policyPath()
                 )
@@ -272,7 +272,7 @@ class ProjectContextApplicationTest {
                 )
         );
 
-        return ProjectContextApplication.loadProjectRegistry(
+        return ServerLifecycleService.loadProjectRegistry(
                 projectsPath()
         );
     }

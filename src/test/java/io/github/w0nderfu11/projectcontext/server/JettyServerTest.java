@@ -109,7 +109,6 @@ class JettyServerTest {
     }
 
     @Test
-    @SuppressWarnings("HttpUrlsUsage")
     void shouldWaitForActiveRequestDuringGracefulShutdown() throws Exception {
         CountDownLatch requestStarted = new CountDownLatch(1);
         CountDownLatch allowRequestToComplete = new CountDownLatch(1);

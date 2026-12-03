@@ -21,6 +21,15 @@ public final class JettyServer {
     private final ServerConnector connector;
 
     public JettyServer(String host, int port, Handler handler) {
+        this(host, port, handler, true);
+    }
+
+    JettyServer(
+            String host,
+            int port,
+            Handler handler,
+            boolean stopAtShutdown
+    ) {
         this.host = validateHost(host);
         this.port = validatePort(port);
 
@@ -36,7 +45,7 @@ public final class JettyServer {
         server.setHandler(new GracefulHandler(handler));
 
         server.setStopTimeout(STOP_TIMEOUT_MS);
-        server.setStopAtShutdown(true);
+        server.setStopAtShutdown(stopAtShutdown);
     }
 
     public void start() throws Exception {
