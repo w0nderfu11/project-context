@@ -1,6 +1,6 @@
 package io.github.w0nderfu11.projectcontext;
 
-import io.github.w0nderfu11.projectcontext.server.ServerLifecycleService;
+import io.github.w0nderfu11.projectcontext.core.server.ServerLifecycleService;
 
 import java.nio.file.Path;
 
