@@ -776,7 +776,7 @@ class ProjectConfigurationServiceTest {
     }
 
     @Test
-    void shouldRejectRemovalWhenRemainingProjectDirectoryIsMissing()
+    void shouldAllowRemovalWhenRemainingProjectDirectoryIsMissing()
             throws IOException {
 
         Path first = createProject("first");
@@ -792,29 +792,23 @@ class ProjectConfigurationServiceTest {
         );
 
         ProjectConfigurationService service = service(store);
-        ProjectConfiguration snapshot = service.getConfiguration();
 
-        byte[] originalProjects = Files.readAllBytes(projectsPath());
         byte[] originalPolicy = Files.readAllBytes(policyPath());
 
         Files.delete(second);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.removeProject("first")
-        );
+        service.removeProject("first");
 
-        assertEquals(
-                "project path does not exist: " + second,
-                exception.getMessage()
-        );
+        ProjectConfiguration expected =
+                new ProjectConfiguration(
+                        Map.of("second", second.toString())
+                );
 
-        assertSame(snapshot, service.getConfiguration());
+        assertEquals(expected, service.getConfiguration());
+        assertEquals(expected, store.load());
 
-        assertArrayEquals(
-                originalProjects,
-                Files.readAllBytes(projectsPath())
-        );
+        assertTrue(Files.isDirectory(first));
+        assertFalse(Files.exists(second));
 
         assertArrayEquals(
                 originalPolicy,
@@ -869,4 +863,40 @@ class ProjectConfigurationServiceTest {
                 Files.readAllBytes(policyPath())
         );
     }
+
+    @Test
+    void shouldRemoveProjectUnavailableBeforeInitialization()
+            throws IOException {
+
+        Path project = createProject("first");
+
+        ProjectConfiguration initial =
+                new ProjectConfiguration(
+                        Map.of("first", project.toString())
+                );
+
+        ProjectConfigurationStore store = store(initial);
+
+        Files.delete(project);
+
+        ProjectConfigurationService service = service(store);
+
+        assertEquals(initial, service.getConfiguration());
+
+        service.removeProject("first");
+
+        assertEquals(
+                ProjectConfiguration.empty(),
+                service.getConfiguration()
+        );
+
+        assertEquals(
+                ProjectConfiguration.empty(),
+                store.load()
+        );
+
+        assertFalse(Files.exists(project));
+    }
+
+
 }

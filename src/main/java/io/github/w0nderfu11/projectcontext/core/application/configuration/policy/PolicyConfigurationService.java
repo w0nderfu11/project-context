@@ -17,7 +17,6 @@ public final class PolicyConfigurationService {
 
     public PolicyConfigurationService(PolicyConfigurationStore store)
             throws IOException {
-
         this.store = Objects.requireNonNull(
                 store,
                 "store must not be null"
@@ -59,6 +58,37 @@ public final class PolicyConfigurationService {
                 value,
                 false
         );
+    }
+
+    public synchronized void removeEmptyProjectPolicy(
+            String projectName
+    ) throws IOException {
+
+        store.validateProject(projectName);
+
+        PolicyRules rules = configuration.projects().get(projectName);
+
+        if (rules == null) {
+            throw new IllegalArgumentException(
+                    "project policy does not exist: " + projectName
+            );
+        }
+
+        if (!rules.equals(PolicyRules.empty())) {
+            throw new IllegalArgumentException(
+                    "project policy is not empty: " + projectName
+            );
+        }
+
+        PolicyConfiguration proposedConfiguration =
+                buildUpdatedConfiguration(
+                        PolicyScope.PROJECT,
+                        projectName,
+                        PolicyRules.empty()
+                );
+
+        store.save(proposedConfiguration);
+        configuration = proposedConfiguration;
     }
 
     private synchronized void updateRule(

@@ -19,12 +19,15 @@ class ProjectConfigurationStoreTest {
     @Test
     void shouldLoadRegisteredProjectsFromJson() throws IOException {
         Path directory = tempDir.toRealPath();
+
         Path first = Files.createDirectory(
                 directory.resolve("first-project")
         );
+
         Path second = Files.createDirectory(
                 directory.resolve("second-project")
         );
+
         Path file = directory.resolve("projects.json");
 
         String json = """
@@ -58,12 +61,15 @@ class ProjectConfigurationStoreTest {
             throws IOException {
 
         Path directory = tempDir.toRealPath();
+
         Path first = Files.createDirectory(
                 directory.resolve("first-project")
         );
+
         Path second = Files.createDirectory(
                 directory.resolve("second-project")
         );
+
         Path file = directory.resolve("projects.json");
 
         ProjectConfigurationStore store =
@@ -86,9 +92,11 @@ class ProjectConfigurationStoreTest {
         assertEquals(initial, store.load());
 
         store.save(replacement);
+
         byte[] saved = Files.readAllBytes(file);
 
         ProjectConfiguration loaded = store.load();
+
         assertEquals(replacement, loaded);
 
         store.save(loaded);
@@ -109,6 +117,7 @@ class ProjectConfigurationStoreTest {
         store.save(ProjectConfiguration.empty());
 
         assertTrue(Files.isRegularFile(file));
+
         assertEquals(
                 ProjectConfiguration.empty(),
                 store.load()
@@ -116,7 +125,9 @@ class ProjectConfigurationStoreTest {
     }
 
     @Test
-    void shouldFailWhenConfigurationFileIsMissing() throws IOException {
+    void shouldFailWhenConfigurationFileIsMissing()
+            throws IOException {
+
         Path file = tempDir.toRealPath().resolve("projects.json");
 
         ProjectConfigurationStore store =
@@ -146,6 +157,7 @@ class ProjectConfigurationStoreTest {
                 "configuration must not be null",
                 exception.getMessage()
         );
+
         assertFalse(Files.exists(file));
     }
 
@@ -219,45 +231,39 @@ class ProjectConfigurationStoreTest {
     }
 
     @Test
-    void shouldRejectInvalidProjectPathsOnLoad() throws IOException {
-        Path directory = tempDir.toRealPath();
-        Path missing = directory.resolve("missing-project");
-        Path regularFile = Files.createFile(
-                directory.resolve("project.txt")
-        );
-        Path file = directory.resolve("projects.json");
+    void shouldRejectRelativeProjectPathOnLoad() throws IOException {
+        Path file = tempDir.toRealPath().resolve("projects.json");
 
         ProjectConfigurationStore store =
                 new ProjectConfigurationStore(file);
 
-        for (String root : new String[]{
-                "relative-project",
-                missing.toString(),
-                regularFile.toString()
-        }) {
-            String json = """
-                    {
-                      "projects": {
-                        "project": "%s"
-                      }
-                    }
-                    """.formatted(escapeJson(root));
+        String json = """
+                {
+                  "projects": {
+                    "project": "relative-project"
+                  }
+                }
+                """;
 
-            Files.writeString(file, json);
+        Files.writeString(file, json);
 
-            IOException exception = assertThrows(
-                    IOException.class,
-                    store::load
-            );
+        IOException exception = assertThrows(
+                IOException.class,
+                store::load
+        );
 
-            assertTrue(
-                    exception.getMessage().startsWith(
-                            "Invalid project configuration:"
-                    )
-            );
-            assertInstanceOf(IllegalArgumentException.class, exception.getCause());
-            assertEquals(json, Files.readString(file));
-        }
+        assertTrue(
+                exception.getMessage().startsWith(
+                        "Invalid project configuration:"
+                )
+        );
+
+        assertInstanceOf(
+                IllegalArgumentException.class,
+                exception.getCause()
+        );
+
+        assertEquals(json, Files.readString(file));
     }
 
     @Test
@@ -268,16 +274,95 @@ class ProjectConfigurationStoreTest {
     }
 
     @Test
+    void shouldLoadUnavailableProjectRegistrations()
+            throws IOException {
+
+        Path directory = tempDir.toRealPath();
+
+        Path missing = directory.resolve("missing-project");
+
+        Path regularFile = Files.createFile(
+                directory.resolve("project.txt")
+        );
+
+        Path file = directory.resolve("projects.json");
+
+        String json = """
+                {
+                  "projects": {
+                    "missing": "%s",
+                    "regular-file": "%s"
+                  }
+                }
+                """.formatted(
+                escapeJson(missing.toString()),
+                escapeJson(regularFile.toString())
+        );
+
+        Files.writeString(file, json);
+
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(file);
+
+        assertEquals(
+                new ProjectConfiguration(
+                        Map.of(
+                                "missing", missing.toString(),
+                                "regular-file", regularFile.toString()
+                        )
+                ),
+                store.load()
+        );
+
+        assertEquals(json, Files.readString(file));
+        assertFalse(Files.exists(missing));
+        assertTrue(Files.isRegularFile(regularFile));
+    }
+
+    @Test
+    void shouldSaveUnavailableProjectRegistrations()
+            throws IOException {
+
+        Path directory = tempDir.toRealPath();
+
+        Path missing = directory.resolve("missing-project");
+
+        Path regularFile = Files.createFile(
+                directory.resolve("project.txt")
+        );
+
+        Path file = directory.resolve("projects.json");
+
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(file);
+
+        ProjectConfiguration configuration =
+                new ProjectConfiguration(
+                        Map.of(
+                                "missing", missing.toString(),
+                                "regular-file", regularFile.toString()
+                        )
+                );
+
+        store.save(configuration);
+
+        assertTrue(Files.isRegularFile(file));
+        assertEquals(configuration, store.load());
+
+        assertFalse(Files.exists(missing));
+        assertTrue(Files.isRegularFile(regularFile));
+    }
+
+    @Test
     void shouldPreserveExistingConfigurationWhenInvalidProjectsAreSaved()
             throws IOException {
 
         Path directory = tempDir.toRealPath();
+
         Path project = Files.createDirectory(
                 directory.resolve("project")
         );
-        Path regularFile = Files.createFile(
-                directory.resolve("project.txt")
-        );
+
         Path file = directory.resolve("projects.json");
 
         ProjectConfigurationStore store =
@@ -289,12 +374,11 @@ class ProjectConfigurationStoreTest {
                 );
 
         store.save(initial);
+
         byte[] original = Files.readAllBytes(file);
 
         for (String root : new String[]{
                 "relative-project",
-                directory.resolve("missing-project").toString(),
-                regularFile.toString(),
                 "invalid\0path"
         }) {
             ProjectConfiguration invalid =
@@ -311,6 +395,7 @@ class ProjectConfigurationStoreTest {
                     original,
                     Files.readAllBytes(file)
             );
+
             assertEquals(initial, store.load());
         }
     }

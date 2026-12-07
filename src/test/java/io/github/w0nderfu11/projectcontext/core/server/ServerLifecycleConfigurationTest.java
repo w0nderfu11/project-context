@@ -6,7 +6,6 @@ import io.github.w0nderfu11.projectcontext.core.application.configuration.policy
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfigurationStore;
-import io.github.w0nderfu11.projectcontext.core.server.ServerLifecycleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,8 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ServerLifecycleConfigurationTest {
 
@@ -257,6 +255,123 @@ class ServerLifecycleConfigurationTest {
                         policyPath()
                 )
         );
+    }
+
+    @Test
+    void shouldRejectMissingProjectDirectoryOnServerStart()
+            throws Exception {
+
+        Path directory = configurationDirectory();
+        Path missing = tempDir.toRealPath().resolve("missing-project");
+
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(projectsPath());
+
+        ProjectConfiguration configuration =
+                new ProjectConfiguration(
+                        Map.of("project", missing.toString())
+                );
+
+        store.save(configuration);
+        writeConfiguration(VALID_JSON);
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(directory)) {
+
+            IllegalArgumentException exception = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> service.start(0)
+            );
+
+            assertEquals(
+                    "project path does not exist: " + missing,
+                    exception.getMessage()
+            );
+
+            assertEquals(ServerState.FAILED, service.getState());
+            assertEquals(-1, service.localPort());
+            assertTrue(service.getActiveConfiguration().isEmpty());
+
+            assertEquals(configuration, store.load());
+        }
+    }
+
+    @Test
+    void shouldRejectRegularFileAsProjectRootOnServerStart()
+            throws Exception {
+
+        Path directory = configurationDirectory();
+
+        Path file = Files.createFile(
+                tempDir.toRealPath().resolve("project.txt")
+        );
+
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(projectsPath());
+
+        ProjectConfiguration configuration =
+                new ProjectConfiguration(
+                        Map.of("project", file.toString())
+                );
+
+        store.save(configuration);
+        writeConfiguration(VALID_JSON);
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(directory)) {
+
+            IllegalArgumentException exception = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> service.start(0)
+            );
+
+            assertEquals(
+                    "project path must be a directory: " + file,
+                    exception.getMessage()
+            );
+
+            assertEquals(ServerState.FAILED, service.getState());
+            assertEquals(-1, service.localPort());
+            assertTrue(service.getActiveConfiguration().isEmpty());
+
+            assertEquals(configuration, store.load());
+        }
+    }
+
+    @Test
+    void shouldRejectEmptyProjectConfigurationOnServerStart()
+            throws Exception {
+
+        Path directory = configurationDirectory();
+
+        ProjectConfigurationStore store =
+                new ProjectConfigurationStore(projectsPath());
+
+        store.save(ProjectConfiguration.empty());
+        writeConfiguration(VALID_JSON);
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(directory)) {
+
+            IllegalArgumentException exception = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> service.start(0)
+            );
+
+            assertEquals(
+                    "projects must not be empty",
+                    exception.getMessage()
+            );
+
+            assertEquals(ServerState.FAILED, service.getState());
+            assertEquals(-1, service.localPort());
+            assertTrue(service.getActiveConfiguration().isEmpty());
+
+            assertEquals(
+                    ProjectConfiguration.empty(),
+                    store.load()
+            );
+        }
     }
 
     private ProjectRegistry registry() throws IOException {

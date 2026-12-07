@@ -1,13 +1,10 @@
 package io.github.w0nderfu11.projectcontext.core.application.configuration.projects;
 
 import io.github.w0nderfu11.projectcontext.core.infrastructure.configuration.JsonConfigurationStore;
-import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistrationValidator;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Objects;
-
 
 public final class ProjectConfigurationStore {
 
@@ -42,16 +39,13 @@ public final class ProjectConfigurationStore {
         configurationStore.save(configuration);
     }
 
-    private void validateConfiguration(ProjectConfiguration configuration)
-            throws IOException {
-
-        for (Map.Entry<String, Path> entry :
-                configuration.toProjectPaths().entrySet()) {
-
-            ProjectRegistrationValidator.validateAndResolve(
-                    entry.getKey(),
-                    entry.getValue()
-            );
+    private void validateConfiguration(ProjectConfiguration configuration) {
+        for (Path path : configuration.toProjectPaths().values()) {
+            if (!path.isAbsolute()) {
+                throw new IllegalArgumentException(
+                        "project path must be absolute: " + path
+                );
+            }
         }
     }
 }

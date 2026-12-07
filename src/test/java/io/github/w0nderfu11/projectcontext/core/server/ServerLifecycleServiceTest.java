@@ -1,6 +1,7 @@
 package io.github.w0nderfu11.projectcontext.core.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.github.w0nderfu11.projectcontext.core.application.ApplicationConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfigurationStore;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -657,6 +659,158 @@ class ServerLifecycleServiceTest {
                 process.destroyForcibly();
                 assertTrue(process.waitFor(5, TimeUnit.SECONDS));
             }
+        }
+    }
+
+    @Test
+    void shouldPublishActiveConfigurationOnlyAfterSuccessfulStart()
+            throws Exception {
+
+        Path configurationDirectory = prepareConfiguration();
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(configurationDirectory)) {
+
+            assertTrue(service.getActiveConfiguration().isEmpty());
+
+            service.start(0);
+
+            ApplicationConfiguration active =
+                    service.getActiveConfiguration().orElseThrow();
+
+            ProjectConfigurationStore store =
+                    new ProjectConfigurationStore(
+                            configurationDirectory.resolve("projects.json")
+                    );
+
+            assertEquals(store.load(), active.projects());
+
+            assertTrue(active.policy().global().fileNames().isEmpty());
+            assertTrue(active.policy().projects().isEmpty());
+
+            assertEquals(
+                    service.localPort(),
+                    active.settings().port()
+            );
+
+            service.stop();
+
+            assertTrue(service.getActiveConfiguration().isEmpty());
+        }
+    }
+
+    @Test
+    void shouldPreserveActiveConfigurationUntilRestart()
+            throws Exception {
+
+        Path configurationDirectory = prepareConfiguration();
+
+        Path secondProject = Files.createDirectory(
+                tempDir.toRealPath().resolve("second-project")
+        );
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(configurationDirectory)) {
+
+            service.start(0);
+
+            int port = service.localPort();
+
+            ApplicationConfiguration initial =
+                    service.getActiveConfiguration().orElseThrow();
+
+            ProjectConfigurationStore store =
+                    new ProjectConfigurationStore(
+                            configurationDirectory.resolve("projects.json")
+                    );
+
+            ProjectConfiguration updatedProjects =
+                    new ProjectConfiguration(
+                            Map.of(
+                                    "project",
+                                    initial.projects().projects().get("project"),
+                                    "second",
+                                    secondProject.toString()
+                            )
+                    );
+
+            store.save(updatedProjects);
+
+            Files.writeString(
+                    configurationDirectory.resolve("policy.json"),
+                    EMPTY_POLICY.replace(
+                            "\"fileNames\": []",
+                            "\"fileNames\": [\"secret.txt\"]"
+                    )
+            );
+
+            assertEquals(
+                    initial,
+                    service.getActiveConfiguration().orElseThrow()
+            );
+
+            service.restart(port);
+
+            ApplicationConfiguration updated =
+                    service.getActiveConfiguration().orElseThrow();
+
+            assertEquals(updatedProjects, updated.projects());
+
+            assertEquals(
+                    List.of("secret.txt"),
+                    updated.policy().global().fileNames()
+            );
+
+            assertEquals(port, updated.settings().port());
+
+            assertEquals(1, initial.projects().projects().size());
+            assertTrue(initial.policy().global().fileNames().isEmpty());
+        }
+    }
+
+    @Test
+    void shouldClearActiveConfigurationAfterFailedRestart()
+            throws Exception {
+
+        Path configurationDirectory = prepareConfiguration();
+
+        try (ServerLifecycleService service =
+                     new ServerLifecycleService(configurationDirectory)) {
+
+            service.start(0);
+
+            int port = service.localPort();
+
+            assertTrue(service.getActiveConfiguration().isPresent());
+
+            Path policyFile =
+                    configurationDirectory.resolve("policy.json");
+
+            Files.writeString(policyFile, "{");
+
+            assertThrows(
+                    IOException.class,
+                    () -> service.restart(port)
+            );
+
+            assertEquals(ServerState.FAILED, service.getState());
+            assertEquals(-1, service.localPort());
+            assertTrue(service.getActiveConfiguration().isEmpty());
+
+            Files.writeString(policyFile, EMPTY_POLICY);
+
+            service.start(port);
+
+            assertEquals(ServerState.RUNNING, service.getState());
+            assertTrue(service.getActiveConfiguration().isPresent());
+
+            assertEquals(
+                    port,
+                    service.getActiveConfiguration()
+                            .orElseThrow()
+                            .settings()
+                            .port()
+            );
         }
     }
 

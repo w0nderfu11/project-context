@@ -1,38 +1,31 @@
 package io.github.w0nderfu11.projectcontext.core.server;
 
-import io.github.w0nderfu11.projectcontext.core.services.projects.ListProjectsService;
-import io.github.w0nderfu11.projectcontext.core.services.ping.PingService;
-import io.github.w0nderfu11.projectcontext.core.services.search.files.SearchFileService;
-import io.github.w0nderfu11.projectcontext.core.services.search.content.SearchContentService;
-import io.github.w0nderfu11.projectcontext.core.services.metadata.GetFileMetadataService;
-import io.github.w0nderfu11.projectcontext.core.services.reading.BatchReadService;
-import io.github.w0nderfu11.projectcontext.core.services.reading.ReadFileService;
-import io.github.w0nderfu11.projectcontext.core.services.tree.GetCurrentTreeService;
-import io.github.w0nderfu11.projectcontext.core.mcp.transport.McpHttpTransport;
-import io.github.w0nderfu11.projectcontext.core.mcp.ProjectContextMcpServer;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.BatchReadRangeTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.BatchReadTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.GetAccessPolicyTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.GetCurrentTreeTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.GetFileMetadataTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.ListProjectsTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.PingTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.ReadFileRangeTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.ReadFileTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.SearchContentTool;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.SearchTool;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
+import io.github.w0nderfu11.projectcontext.core.application.ApplicationConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfigurationStore;
-import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfigurationStore;
+import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
+import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettings;
+import io.github.w0nderfu11.projectcontext.core.mcp.ProjectContextMcpServer;
+import io.github.w0nderfu11.projectcontext.core.mcp.tools.*;
+import io.github.w0nderfu11.projectcontext.core.mcp.transport.McpHttpTransport;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
+import io.github.w0nderfu11.projectcontext.core.services.metadata.GetFileMetadataService;
+import io.github.w0nderfu11.projectcontext.core.services.ping.PingService;
+import io.github.w0nderfu11.projectcontext.core.services.projects.ListProjectsService;
+import io.github.w0nderfu11.projectcontext.core.services.reading.BatchReadService;
+import io.github.w0nderfu11.projectcontext.core.services.reading.ReadFileService;
+import io.github.w0nderfu11.projectcontext.core.services.search.content.SearchContentService;
+import io.github.w0nderfu11.projectcontext.core.services.search.files.SearchFileService;
+import io.github.w0nderfu11.projectcontext.core.services.tree.GetCurrentTreeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class ServerLifecycleService implements AutoCloseable {
 
@@ -51,6 +44,7 @@ public final class ServerLifecycleService implements AutoCloseable {
     private volatile int localPort = -1;
 
     private ServerRuntime runtime;
+    private ApplicationConfiguration activeConfiguration;
 
     public ServerLifecycleService(Path configurationDirectory) {
         this.configurationDirectory = Objects.requireNonNull(
@@ -73,7 +67,27 @@ public final class ServerLifecycleService implements AutoCloseable {
         log.debug("Starting server runtime on {}:{}", HOST, port);
 
         try {
-            runtime = createRuntime(port);
+            ProjectConfigurationStore projectStore =
+                    new ProjectConfigurationStore(
+                            configurationDirectory.resolve("projects.json")
+                    );
+
+            ProjectConfiguration projects = projectStore.load();
+
+            ProjectRegistry projectRegistry =
+                    new ProjectRegistry(projects.toProjectPaths());
+
+            PolicyConfiguration policy = loadPolicyConfiguration(
+                    projectRegistry,
+                    configurationDirectory.resolve("policy.json")
+            );
+
+            runtime = createRuntime(
+                    port,
+                    projectRegistry,
+                    policy
+            );
+
             Runtime.getRuntime().addShutdownHook(shutdownHook);
             runtime.start();
 
@@ -84,6 +98,13 @@ public final class ServerLifecycleService implements AutoCloseable {
             }
 
             localPort = runtime.localPort();
+
+            activeConfiguration = new ApplicationConfiguration(
+                    projects,
+                    policy,
+                    new ApplicationSettings(localPort)
+            );
+
             state = ServerState.RUNNING;
 
             log.info("Server runtime started on {}:{}", HOST, localPort);
@@ -142,6 +163,11 @@ public final class ServerLifecycleService implements AutoCloseable {
         return localPort;
     }
 
+    public synchronized Optional<ApplicationConfiguration>
+    getActiveConfiguration() {
+        return Optional.ofNullable(activeConfiguration);
+    }
+
     public void join() throws InterruptedException {
         ServerRuntime currentRuntime;
 
@@ -170,6 +196,7 @@ public final class ServerLifecycleService implements AutoCloseable {
     private void closeRuntime() throws Exception {
         runtime.close();
         runtime = null;
+        activeConfiguration = null;
 
         try {
             Runtime.getRuntime().removeShutdownHook(shutdownHook);
@@ -178,15 +205,11 @@ public final class ServerLifecycleService implements AutoCloseable {
         }
     }
 
-    private ServerRuntime createRuntime(int port) throws IOException {
-        ProjectRegistry projectRegistry = loadProjectRegistry(
-                configurationDirectory.resolve("projects.json")
-        );
-
-        PolicyConfiguration configuration = loadPolicyConfiguration(
-                projectRegistry,
-                configurationDirectory.resolve("policy.json")
-        );
+    private ServerRuntime createRuntime(
+            int port,
+            ProjectRegistry projectRegistry,
+            PolicyConfiguration configuration
+    ) {
 
         ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
                 projectRegistry,
@@ -302,7 +325,6 @@ public final class ServerLifecycleService implements AutoCloseable {
 
         try {
             closeRuntime();
-
         } catch (Exception e) {
             failure.addSuppressed(e);
         }

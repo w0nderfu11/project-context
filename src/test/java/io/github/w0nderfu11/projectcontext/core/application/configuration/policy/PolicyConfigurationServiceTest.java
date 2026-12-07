@@ -406,6 +406,195 @@ class PolicyConfigurationServiceTest {
         assertEquals(service.getConfiguration(), store.load());
     }
 
+    @Test
+    void shouldRemoveEmptyProjectPolicyAndPreserveUnrelatedRules()
+            throws IOException {
+
+        PolicyConfigurationStore store = emptyStore();
+
+        PolicyRules rules = new PolicyRules(
+                List.of("secret.txt"),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+
+        PolicyConfiguration initial = new PolicyConfiguration(
+                rules,
+                Map.of(
+                        "first", PolicyRules.empty(),
+                        "second", rules
+                )
+        );
+
+        store.save(initial);
+
+        PolicyConfigurationService service =
+                new PolicyConfigurationService(store);
+
+        PolicyConfiguration snapshot = service.getConfiguration();
+
+        service.removeEmptyProjectPolicy("first");
+
+        PolicyConfiguration expected = new PolicyConfiguration(
+                rules,
+                Map.of("second", rules)
+        );
+
+        assertEquals(expected, service.getConfiguration());
+        assertEquals(expected, store.load());
+        assertEquals(initial, snapshot);
+    }
+
+    @Test
+    void shouldRejectRemovalOfNonEmptyProjectPolicy()
+            throws IOException {
+
+        PolicyConfigurationStore store = emptyStore();
+
+        PolicyConfigurationService service =
+                new PolicyConfigurationService(store);
+
+        service.addRule(
+                PolicyScope.PROJECT,
+                "first",
+                RuleType.FILE_NAME,
+                "secret.txt"
+        );
+
+        PolicyConfiguration snapshot = service.getConfiguration();
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeEmptyProjectPolicy("first")
+        );
+
+        assertEquals(
+                "project policy is not empty: first",
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+        assertEquals(snapshot, store.load());
+    }
+
+    @Test
+    void shouldRejectRemovalOfMissingProjectPolicy()
+            throws IOException {
+
+        PolicyConfigurationStore store = emptyStore();
+
+        PolicyConfigurationService service =
+                new PolicyConfigurationService(store);
+
+        PolicyConfiguration snapshot = service.getConfiguration();
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeEmptyProjectPolicy("first")
+        );
+
+        assertEquals(
+                "project policy does not exist: first",
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+        assertEquals(snapshot, store.load());
+    }
+
+    @Test
+    void shouldRejectInvalidProjectNamesOnEmptyPolicyRemoval()
+            throws IOException {
+
+        PolicyConfigurationStore store = emptyStore();
+
+        PolicyConfigurationService service =
+                new PolicyConfigurationService(store);
+
+        PolicyConfiguration snapshot = service.getConfiguration();
+
+        assertThrows(
+                NullPointerException.class,
+                () -> service.removeEmptyProjectPolicy(null)
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeEmptyProjectPolicy(" ")
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.removeEmptyProjectPolicy("unknown")
+        );
+
+        assertEquals(
+                "project is not registered: unknown",
+                exception.getMessage()
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+        assertEquals(snapshot, store.load());
+    }
+
+    @Test
+    void shouldPreserveEmptyProjectPolicyWhenRemovalFails()
+            throws IOException {
+
+        Path directory = tempDir.toRealPath();
+        Path file = directory.resolve("policy.json");
+
+        PolicyConfigurationStore store = emptyStore();
+
+        PolicyConfiguration initial = new PolicyConfiguration(
+                PolicyRules.empty(),
+                Map.of("first", PolicyRules.empty())
+        );
+
+        store.save(initial);
+
+        PolicyConfigurationService service =
+                new PolicyConfigurationService(store);
+
+        PolicyConfiguration snapshot = service.getConfiguration();
+
+        Path backup = Files.move(
+                file,
+                directory.resolve("backup.json")
+        );
+
+        Files.createDirectory(file);
+
+        Path marker = Files.createFile(file.resolve("marker"));
+
+        assertThrows(
+                IOException.class,
+                () -> service.removeEmptyProjectPolicy("first")
+        );
+
+        assertSame(snapshot, service.getConfiguration());
+        assertTrue(Files.exists(marker));
+
+        Files.delete(marker);
+        Files.delete(file);
+        Files.move(backup, file);
+
+        assertEquals(snapshot, store.load());
+
+        service.removeEmptyProjectPolicy("first");
+
+        assertEquals(
+                PolicyConfiguration.empty(),
+                service.getConfiguration()
+        );
+
+        assertEquals(
+                PolicyConfiguration.empty(),
+                store.load()
+        );
+    }
+
     private ProjectRegistry registry() throws IOException {
         Path first = Files.createDirectory(tempDir.resolve("first"));
         Path second = Files.createDirectory(tempDir.resolve("second"));

@@ -2,6 +2,7 @@ package io.github.w0nderfu11.projectcontext.core.application.configuration.proje
 
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfigurationStore;
+import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistrationValidator;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -13,14 +14,12 @@ public final class ProjectConfigurationService {
 
     private final ProjectConfigurationStore store;
     private final Path policyConfigurationPath;
-
     private ProjectConfiguration configuration;
 
     public ProjectConfigurationService(
             ProjectConfigurationStore store,
             Path policyConfigurationPath
     ) throws IOException {
-
         this.store = Objects.requireNonNull(
                 store,
                 "store must not be null"
@@ -52,11 +51,12 @@ public final class ProjectConfigurationService {
             );
         }
 
+        ProjectRegistrationValidator.validateAndResolve(name, root);
+
         Map<String, String> projects =
                 new HashMap<>(configuration.projects());
 
         projects.put(name, root.toString());
-
         saveConfiguration(new ProjectConfiguration(projects));
     }
 
@@ -77,14 +77,12 @@ public final class ProjectConfigurationService {
                 new HashMap<>(configuration.projects());
 
         projects.remove(name);
-
         saveConfiguration(new ProjectConfiguration(projects));
     }
 
     private void saveConfiguration(
             ProjectConfiguration proposedConfiguration
     ) throws IOException {
-
         store.save(proposedConfiguration);
         configuration = proposedConfiguration;
     }

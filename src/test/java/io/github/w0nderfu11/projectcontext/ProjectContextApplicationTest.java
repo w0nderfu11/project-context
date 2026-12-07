@@ -5,16 +5,19 @@ import io.github.w0nderfu11.projectcontext.core.application.configuration.projec
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -52,14 +55,11 @@ class ProjectContextApplicationTest {
 
         prepareConfiguration(port);
 
-        Path output = tempDir.resolve("application.log");
+        try (ApplicationProcess application = startApplication()) {
 
-        Process process = startApplication(output);
+            awaitStartup(application, port);
 
-        try {
-            awaitStartup(process, output, port);
-
-            assertTrue(process.isAlive());
+            assertTrue(application.process.isAlive());
 
             try (Socket socket = new Socket()) {
                 socket.connect(
@@ -69,8 +69,6 @@ class ProjectContextApplicationTest {
 
                 assertTrue(socket.isConnected());
             }
-        } finally {
-            stopProcess(process);
         }
     }
 
@@ -86,18 +84,23 @@ class ProjectContextApplicationTest {
 
         String original = Files.readString(settingsFile);
 
-        Path output = tempDir.resolve("application.log");
+        try (ApplicationProcess application = startApplication()) {
 
-        Process process = startApplication(output);
-
-        try {
             assertTrue(
-                    process.waitFor(20, TimeUnit.SECONDS)
+                    application.process.waitFor(
+                            20,
+                            TimeUnit.SECONDS
+                    ),
+                    application::getOutput
             );
 
-            String log = Files.readString(output);
+            String log = application.awaitOutput();
 
-            assertNotEquals(0, process.exitValue(), log);
+            assertNotEquals(
+                    0,
+                    application.process.exitValue(),
+                    log
+            );
 
             assertTrue(
                     log.contains("port must be between 1 and 65535"),
@@ -113,8 +116,6 @@ class ProjectContextApplicationTest {
                     original,
                     Files.readString(settingsFile)
             );
-        } finally {
-            stopProcess(process);
         }
     }
 
@@ -160,10 +161,10 @@ class ProjectContextApplicationTest {
         return configurationDirectory;
     }
 
-    private Process startApplication(Path output)
+    private ApplicationProcess startApplication()
             throws IOException {
 
-        return new ProcessBuilder(
+        Process process = new ProcessBuilder(
                 ProcessHandle.current().info().command().orElseThrow(),
                 "-cp",
                 absoluteClassPath(),
@@ -171,8 +172,10 @@ class ProjectContextApplicationTest {
         )
                 .directory(tempDir.toRealPath().toFile())
                 .redirectErrorStream(true)
-                .redirectOutput(output.toFile())
+                .redirectOutput(ProcessBuilder.Redirect.PIPE)
                 .start();
+
+        return new ApplicationProcess(process);
     }
 
     private String absoluteClassPath() {
@@ -206,8 +209,7 @@ class ProjectContextApplicationTest {
     }
 
     private void awaitStartup(
-            Process process,
-            Path output,
+            ApplicationProcess application,
             int port
     ) throws Exception {
 
@@ -218,32 +220,90 @@ class ProjectContextApplicationTest {
                 + TimeUnit.SECONDS.toNanos(20);
 
         while (System.nanoTime() < deadline) {
-            String log = Files.readString(output);
 
-            if (log.contains(expected)) {
+            if (application.getOutput().contains(expected)) {
                 return;
             }
 
-            if (process.waitFor(100, TimeUnit.MILLISECONDS)) {
+            if (application.process.waitFor(
+                    100,
+                    TimeUnit.MILLISECONDS
+            )) {
+                application.awaitOutput();
                 break;
+            }
+
+            if (application.outputReader.isDone()) {
+                application.awaitOutput();
             }
         }
 
         fail(
                 "Application did not start on the configured port:\n"
-                        + Files.readString(output)
+                        + application.getOutput()
         );
     }
 
-    private void stopProcess(Process process)
-            throws InterruptedException {
+    private static final class ApplicationProcess
+            implements AutoCloseable {
 
-        if (process.isAlive()) {
-            process.destroyForcibly();
+        private final Process process;
+        private final StringBuffer output = new StringBuffer();
+        private final FutureTask<Void> outputReader;
 
-            assertTrue(
-                    process.waitFor(5, TimeUnit.SECONDS)
-            );
+        private ApplicationProcess(Process process) {
+            this.process = process;
+
+            this.outputReader = new FutureTask<>(() -> {
+
+                try (BufferedReader reader =
+                             process.inputReader(
+                                     StandardCharsets.UTF_8
+                             )) {
+
+                    String line;
+
+                    while ((line = reader.readLine()) != null) {
+                        output.append(line).append('\n');
+                    }
+                }
+
+                return null;
+            });
+
+            Thread.ofPlatform()
+                    .name("application-test-output-reader")
+                    .daemon()
+                    .start(outputReader);
+        }
+
+        private String getOutput() {
+            return output.toString();
+        }
+
+        private String awaitOutput() throws Exception {
+            outputReader.get(5, TimeUnit.SECONDS);
+            return getOutput();
+        }
+
+        @Override
+        public void close() throws Exception {
+            try {
+                if (process.isAlive()) {
+                    process.destroyForcibly();
+                }
+
+                assertTrue(
+                        process.waitFor(5, TimeUnit.SECONDS),
+                        "Application process did not terminate"
+                );
+
+                awaitOutput();
+
+            } finally {
+                outputReader.cancel(true);
+                process.getOutputStream().close();
+            }
         }
     }
 }
