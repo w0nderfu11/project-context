@@ -260,19 +260,21 @@ class ServerLifecycleServiceTest {
     void shouldReloadConfigurationOnlyAfterRestart() throws Exception {
         Path configurationDirectory = prepareConfiguration();
 
+        Path project = tempDir.resolve("project").toRealPath();
+
         Path secretFile = Files.writeString(
-                tempDir.resolve("project").resolve("secret.txt"),
+                project.resolve("secret.txt"),
                 "secret content"
-        );
+        ).toRealPath();
 
         Path publicFile = Files.writeString(
-                tempDir.resolve("project").resolve("public.txt"),
+                project.resolve("public.txt"),
                 "public content"
-        );
+        ).toRealPath();
 
         Path secondProject = Files.createDirectory(
-                tempDir.resolve("second-project")
-        );
+                tempDir.toRealPath().resolve("second-project")
+        ).toRealPath();;
 
         Map<String, Object> secretArguments = Map.of(
                 "projectName", "project",

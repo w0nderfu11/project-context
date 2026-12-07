@@ -43,7 +43,8 @@ final class McpTestClient {
         );
 
         assertFalse(
-                result.required("isError").booleanValue()
+                result.required("isError").booleanValue(),
+                result::toPrettyString
         );
 
         return result.required("structuredContent");
