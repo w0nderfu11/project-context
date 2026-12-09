@@ -20,20 +20,30 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <mcp.version>2.0.0</mcp.version>
-        <jackson.version>2.21.5</jackson.version>
+        <mcp.version>2.0.1</mcp.version>
+        <jackson.version>2.21.9</jackson.version>
+        <jetty.version>12.1.14</jetty.version>
         <re2j.version>1.8</re2j.version>
-        <jetty.version>12.1.11</jetty.version>
         <slf4j.version>2.0.17</slf4j.version>
         <junit.version>5.13.4</junit.version>
+        <javafx.version>21.0.13.1</javafx.version>
+        <reactor.version>3.8.7</reactor.version>
+        <javafx.maven.plugin.version>0.0.8</javafx.maven.plugin.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+
             <dependency>
                 <groupId>com.google.re2j</groupId>
                 <artifactId>re2j</artifactId>
                 <version>${re2j.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.projectreactor</groupId>
+                <artifactId>reactor-core</artifactId>
+                <version>${reactor.version}</version>
             </dependency>
 
             <dependency>
@@ -78,6 +88,11 @@
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter</artifactId>
                 <version>${junit.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-controls</artifactId>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -144,6 +159,18 @@
                 </includes>
             </resource>
         </resources>
+
+        <plugins>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>${javafx.maven.plugin.version}</version>
+                <configuration>
+                    <mainClass>io.github.w0nderfu11.projectcontext.gui.ProjectContextGuiApplication</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+
     </build>
 
 </project>

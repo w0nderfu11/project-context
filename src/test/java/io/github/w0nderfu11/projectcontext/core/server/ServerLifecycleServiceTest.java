@@ -274,7 +274,7 @@ class ServerLifecycleServiceTest {
 
         Path secondProject = Files.createDirectory(
                 tempDir.toRealPath().resolve("second-project")
-        ).toRealPath();;
+        ).toRealPath();
 
         Map<String, Object> secretArguments = Map.of(
                 "projectName", "project",
