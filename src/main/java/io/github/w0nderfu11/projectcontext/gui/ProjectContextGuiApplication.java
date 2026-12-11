@@ -1,6 +1,7 @@
 package io.github.w0nderfu11.projectcontext.gui;
 
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
+import io.github.w0nderfu11.projectcontext.core.application.ApplicationVersion;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import io.github.w0nderfu11.projectcontext.gui.view.MainView;
 import javafx.application.Application;
@@ -24,6 +25,7 @@ public final class ProjectContextGuiApplication extends Application {
     private final Path configurationDirectory;
     private ApplicationService applicationService;
     private BackgroundOperationService backgroundOperationService;
+    private String applicationVersion;
     private Exception initializationError;
 
     private boolean closing;
@@ -50,6 +52,8 @@ public final class ProjectContextGuiApplication extends Application {
     @Override
     public void init() {
         try {
+            applicationVersion = ApplicationVersion.load();
+
             applicationService = new ApplicationService(
                     configurationDirectory
             );
@@ -76,10 +80,17 @@ public final class ProjectContextGuiApplication extends Application {
             return;
         }
 
-        MainView mainView = new MainView();
+        MainView mainView = new MainView(
+                applicationService,
+                backgroundOperationService,
+                applicationVersion
+        );
 
         Scene scene = new Scene(mainView, 960, 640);
+
         stage.setTitle("Project Context");
+        stage.setMinWidth(800);
+        stage.setMinHeight(600);
         stage.setScene(scene);
 
         stage.setOnCloseRequest(event -> {
@@ -109,7 +120,6 @@ public final class ProjectContextGuiApplication extends Application {
         }
 
         closing = true;
-
         backgroundOperationService.shutdown();
 
         stage.getScene().getRoot().setDisable(true);
@@ -130,6 +140,7 @@ public final class ProjectContextGuiApplication extends Application {
     private void finishShutdown(Stage stage) {
         try {
             shutdownTask.get();
+
         } catch (ExecutionException exception) {
             Throwable failure = exception.getCause();
 
@@ -146,8 +157,8 @@ public final class ProjectContextGuiApplication extends Application {
 
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-
             log.error("Shutdown was interrupted", exception);
+
         } finally {
             Platform.exit();
         }

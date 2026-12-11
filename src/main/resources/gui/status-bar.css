@@ -1,0 +1,48 @@
+.status-bar {
+    -fx-border-color: #353e4c;
+    -fx-border-width: 1px 0 0 0;
+    -fx-padding: 12px 0 0 0;
+    -fx-font-size: 12px;
+}
+
+.status-bar .server-status {
+    -fx-text-fill: #b5becc;
+}
+
+.status-bar .server-indicator {
+    -fx-fill: #929ba9;
+}
+
+.status-bar.server-running .server-indicator {
+    -fx-fill: #55b98b;
+}
+
+.status-bar.server-failed .server-indicator {
+    -fx-fill: #e57373;
+}
+
+.status-bar.server-transition .server-indicator {
+    -fx-fill: #e6bd70;
+}
+
+.status-bar .access-mode {
+    -fx-text-fill: #8da9ff;
+    -fx-graphic-text-gap: 6px;
+}
+
+.status-bar .access-mode-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #8da9ff;
+    -fx-stroke-width: 2px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.status-bar .application-version {
+    -fx-text-fill: #98a4b5;
+}
+
+.status-bar .separator .line {
+    -fx-border-color: #353e4c;
+    -fx-border-width: 0 1px 0 0;
+}

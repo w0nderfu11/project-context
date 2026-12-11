@@ -1,6 +1,7 @@
 
 package io.github.w0nderfu11.projectcontext.core.mcp;
 
+import io.github.w0nderfu11.projectcontext.core.application.ApplicationVersion;
 import io.github.w0nderfu11.projectcontext.core.mcp.tools.BatchReadRangeTool;
 import io.github.w0nderfu11.projectcontext.core.mcp.tools.BatchReadTool;
 import io.github.w0nderfu11.projectcontext.core.mcp.tools.GetAccessPolicyTool;
@@ -16,15 +17,11 @@ import io.github.w0nderfu11.projectcontext.core.mcp.transport.McpHttpTransport;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpSyncServer;
 
-import java.io.IOException;
 import java.util.Objects;
-import java.util.Properties;
 
 public final class ProjectContextMcpServer implements AutoCloseable {
 
     private static final String SERVER_NAME = "project-context";
-    private static final String VERSION_RESOURCE = "/project-context.properties";
-    private static final String VERSION_PROPERTY = "project.version";
 
     private final McpSyncServer server;
 
@@ -88,7 +85,7 @@ public final class ProjectContextMcpServer implements AutoCloseable {
         );
 
         this.server = McpServer.sync(transport.transport())
-                .serverInfo(SERVER_NAME, projectVersion())
+                .serverInfo(SERVER_NAME, ApplicationVersion.load())
                 .tools(
                         pingTool.specification(),
                         listProjectsTool.specification(),
@@ -108,36 +105,5 @@ public final class ProjectContextMcpServer implements AutoCloseable {
     @Override
     public void close() {
         server.closeGracefully();
-    }
-
-    private static String projectVersion() {
-        Properties properties = new Properties();
-
-        try (var input = ProjectContextMcpServer.class
-                .getResourceAsStream(VERSION_RESOURCE)) {
-
-            if (input == null) {
-                throw new IllegalStateException(
-                        "Project version resource not found: " + VERSION_RESOURCE
-                );
-            }
-
-            properties.load(input);
-        } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Failed to load project version",
-                    e
-            );
-        }
-
-        String version = properties.getProperty(VERSION_PROPERTY);
-
-        if (version == null || version.isBlank()) {
-            throw new IllegalStateException(
-                    "Project version is missing or blank"
-            );
-        }
-
-        return version;
     }
 }
