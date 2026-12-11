@@ -1,0 +1,12 @@
+@import "server-panel.css";
+@import "dialogs.css";
+@import "status-bar.css";
+@import "navigation.css";
+@import "projects.css";
+
+.main-view {
+    -fx-background-color: #171b22;
+    -fx-base: #222832;
+    -fx-font-size: 13px;
+    -fx-text-background-color: #edf1f7;
+}
