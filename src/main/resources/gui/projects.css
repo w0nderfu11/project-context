@@ -1,0 +1,145 @@
+.projects-view .button {
+    -fx-background-color: #2b3340;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-font-weight: bold;
+    -fx-padding: 9px 16px;
+    -fx-graphic-text-gap: 8px;
+    -fx-cursor: hand;
+}
+
+.projects-view .button:hover {
+    -fx-background-color: #384354;
+}
+
+.projects-view .button:pressed {
+    -fx-background-color: #252d39;
+}
+
+.projects-view .button:focused {
+    -fx-border-color: #7197e5;
+}
+
+.projects-view .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.projects-view .projects-table {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #353e4c;
+    -fx-border-radius: 6px;
+    -fx-padding: 1px;
+    -fx-table-cell-border-color: transparent;
+}
+
+.projects-table .column-header-background {
+    -fx-background-color: #2b3340;
+    -fx-background-radius: 5px 5px 0 0;
+}
+
+.projects-table .column-header,
+.projects-table .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #353e4c transparent;
+    -fx-size: 38px;
+}
+
+.projects-table .column-header .label {
+    -fx-text-fill: #b5becc;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+    -fx-padding: 0 12px;
+}
+
+.projects-table .table-row-cell {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-cell-size: 38px;
+}
+
+.projects-table .table-row-cell:filled:odd {
+    -fx-background-color: #202630;
+}
+
+.projects-table .table-row-cell:filled:hover {
+    -fx-background-color: #2b3340;
+}
+
+.projects-table .table-row-cell:filled:selected {
+    -fx-background-color: #304a78;
+}
+
+.projects-table .table-cell {
+    -fx-text-fill: #dce5f3;
+    -fx-alignment: center-left;
+    -fx-padding: 0 12px;
+}
+
+.projects-table .arrow {
+    -fx-background-color: #98a4b5;
+}
+
+.projects-view .projects-placeholder {
+    -fx-text-fill: #98a4b5;
+}
+
+.projects-view .projects-summary {
+    -fx-font-size: 12px;
+    -fx-text-fill: #98a4b5;
+}
+
+.projects-view .projects-summary.projects-error {
+    -fx-text-fill: #f19a9a;
+}
+
+.projects-view .projects-loader {
+    -fx-progress-color: #edf1f7;
+    -fx-padding: 0;
+    -fx-spin-enabled: true;
+}
+
+.projects-view .add-project-button {
+    -fx-background-color: #4774d1;
+    -fx-border-color: #4774d1;
+    -fx-text-fill: white;
+}
+
+.projects-view .add-project-button:hover {
+    -fx-background-color: #5985df;
+}
+
+.projects-view .add-project-button:pressed {
+    -fx-background-color: #3963bc;
+}
+
+.projects-view .remove-project-button:hover {
+    -fx-background-color: #492d34;
+    -fx-border-color: #75434b;
+}
+
+.projects-view .project-action-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #dce5f3;
+    -fx-stroke-width: 2px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.projects-view .add-project-button .project-action-icon {
+    -fx-stroke: white;
+}
+
+.projects-view .button.operation-active:disabled {
+    -fx-opacity: 1;
+    -fx-cursor: default;
+}
+
+.projects-view .add-project-button .projects-loader {
+    -fx-progress-color: #101827;
+}

@@ -8,6 +8,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
@@ -16,6 +17,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
+import javafx.util.Duration;
 
 public final class ServerPanel extends VBox {
 
@@ -28,7 +30,8 @@ public final class ServerPanel extends VBox {
     private final Button stopButton = new Button("Stop");
     private final Button restartButton = new Button("Restart");
 
-    private final VBox restartNotice = new VBox(4);
+    private final Label restartNotice =
+            new Label("Restart required");
 
     private Button loadingButton;
     private Node originalGraphic;
@@ -44,8 +47,7 @@ public final class ServerPanel extends VBox {
         getChildren().addAll(
                 createHeader(),
                 createEndpointSection(),
-                createActionRow(),
-                restartNotice
+                createActionRow()
         );
     }
 
@@ -106,6 +108,7 @@ public final class ServerPanel extends VBox {
                 12,
                 title,
                 spacer,
+                restartNotice,
                 state
         );
 
@@ -149,26 +152,22 @@ public final class ServerPanel extends VBox {
     }
 
     private void configureRestartNotice() {
-        Label title = new Label("Restart required");
-        title.getStyleClass().add("restart-notice-title");
-
-        Label description = new Label(
-                "Configuration has changed. "
-                        + "Restart the server to apply changes."
-        );
-
-        description.getStyleClass().add(
-                "restart-notice-description"
-        );
-
-        description.setWrapText(true);
-
         restartNotice.getStyleClass().add("restart-notice");
 
-        restartNotice.getChildren().addAll(
-                title,
-                description
+        restartNotice.setGraphic(createIcon(
+                "M 8 2 L 15 14 H 1 Z "
+                        + "M 8 6 V 9 M 8 11 V 11.5"
+        ));
+
+        restartNotice.setGraphicTextGap(6);
+
+        Tooltip tooltip = new Tooltip(
+                "Restart the server to apply configuration changes."
         );
+
+        tooltip.setShowDelay(Duration.millis(300));
+
+        restartNotice.setTooltip(tooltip);
 
         restartNotice.managedProperty().bind(
                 restartNotice.visibleProperty()
@@ -200,6 +199,12 @@ public final class ServerPanel extends VBox {
 
     public void setRestartRequired(boolean required) {
         restartNotice.setVisible(required);
+
+        restartButton.getStyleClass().remove("restart-required");
+
+        if (required) {
+            restartButton.getStyleClass().add("restart-required");
+        }
     }
 
     public void render(

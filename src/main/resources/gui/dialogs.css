@@ -62,3 +62,38 @@
 .app-dialog .button:focused {
     -fx-border-color: #7197e5;
 }
+
+.app-dialog .dialog-form {
+    -fx-padding: 18px;
+}
+
+.app-dialog .dialog-form .label {
+    -fx-text-fill: #dce5f3;
+}
+
+.app-dialog .dialog-form .text-field {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-prompt-text-fill: #7c899b;
+    -fx-padding: 9px 12px;
+    -fx-highlight-fill: #4774d1;
+    -fx-highlight-text-fill: white;
+}
+
+.app-dialog .dialog-form .text-field:focused {
+    -fx-border-color: #7197e5;
+}
+
+.app-dialog .dialog-form .dialog-description {
+    -fx-text-fill: #98a4b5;
+    -fx-font-size: 12px;
+}
+
+.app-dialog .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}

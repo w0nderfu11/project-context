@@ -28,7 +28,8 @@ public final class ServerController {
             ServerState state,
             int localPort,
             boolean busy,
-            Operation operation
+            Operation operation,
+            boolean restartRequired
     ) {
     }
 
@@ -43,6 +44,7 @@ public final class ServerController {
             new ReadOnlyObjectWrapper<>();
 
     private Operation activeOperation;
+    private boolean restartRequired;
 
     public ServerController(
             ApplicationService applicationService,
@@ -62,6 +64,11 @@ public final class ServerController {
 
     public ReadOnlyObjectProperty<Snapshot> snapshotProperty() {
         return snapshot.getReadOnlyProperty();
+    }
+
+    public void setRestartRequired(boolean required) {
+        restartRequired = required;
+        refresh();
     }
 
     public void startServer() {
@@ -91,6 +98,7 @@ public final class ServerController {
 
         confirmation.setTitle("Restart Server");
         confirmation.setHeaderText("Restart MCP server?");
+
         confirmation.setContentText(
                 "Active MCP sessions will be disconnected."
         );
@@ -128,7 +136,7 @@ public final class ServerController {
 
         boolean accepted = backgroundService.execute(
                 task,
-                result -> {},
+                result -> restartRequired = false,
                 failure -> showError(operation, failure)
         );
 
@@ -140,16 +148,27 @@ public final class ServerController {
 
     private void refresh() {
         boolean busy = backgroundService.isBusy();
+        ServerState state = applicationService.getServerState();
 
         if (!busy) {
             activeOperation = null;
+
+            if (state != ServerState.RUNNING) {
+                restartRequired = false;
+            }
         }
 
+        boolean showRestartRequired =
+                restartRequired
+                        && state == ServerState.RUNNING
+                        && activeOperation == null;
+
         snapshot.set(new Snapshot(
-                applicationService.getServerState(),
+                state,
                 applicationService.getLocalPort(),
                 busy,
-                activeOperation
+                activeOperation,
+                showRestartRequired
         ));
     }
 

@@ -2,6 +2,7 @@
 @import "dialogs.css";
 @import "status-bar.css";
 @import "navigation.css";
+@import "projects.css";
 
 .main-view {
     -fx-background-color: #171b22;

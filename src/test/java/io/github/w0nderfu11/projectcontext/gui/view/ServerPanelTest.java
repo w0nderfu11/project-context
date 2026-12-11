@@ -161,21 +161,57 @@ class ServerPanelTest {
         runOnFxThread(() -> {
             ServerPanel panel = new ServerPanel();
 
-            Node notice = panel.lookup(".restart-notice");
+            panel.render(
+                    ServerState.RUNNING,
+                    8765,
+                    false,
+                    null
+            );
+
+            Label notice = (Label) panel.lookup(".restart-notice");
+
+            Button restart = button(panel, "restart-button");
 
             assertNotNull(notice);
             assertFalse(notice.isVisible());
             assertFalse(notice.isManaged());
+
+            assertFalse(restart.getStyleClass()
+                    .contains("restart-required"));
 
             panel.setRestartRequired(true);
 
             assertTrue(notice.isVisible());
             assertTrue(notice.isManaged());
 
+            assertEquals(
+                    "Restart required",
+                    notice.getText()
+            );
+
+            assertNotNull(notice.getGraphic());
+            assertNotNull(notice.getTooltip());
+
+            assertEquals(
+                    "Restart the server to apply configuration changes.",
+                    notice.getTooltip().getText()
+            );
+
+            assertEquals(
+                    300.0,
+                    notice.getTooltip().getShowDelay().toMillis()
+            );
+
+            assertTrue(restart.getStyleClass()
+                    .contains("restart-required"));
+
             panel.setRestartRequired(false);
 
             assertFalse(notice.isVisible());
             assertFalse(notice.isManaged());
+
+            assertFalse(restart.getStyleClass()
+                    .contains("restart-required"));
 
             return null;
         });

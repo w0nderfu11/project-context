@@ -1,6 +1,7 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
+import io.github.w0nderfu11.projectcontext.gui.controller.ProjectsController;
 import io.github.w0nderfu11.projectcontext.gui.controller.ServerController;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import javafx.geometry.Insets;
@@ -30,12 +31,21 @@ public final class MainView extends BorderPane {
 
         ServerPanel serverPanel = new ServerPanel();
         StatusBar statusBar = new StatusBar(applicationVersion);
+        ProjectsView projectsView = new ProjectsView();
 
         ServerController serverController = new ServerController(
                 applicationService,
                 backgroundService,
                 this::getScene
         );
+
+        ProjectsController projectsController =
+                new ProjectsController(
+                        projectsView,
+                        applicationService,
+                        backgroundService,
+                        serverController::setRestartRequired
+                );
 
         serverPanel.setActions(
                 serverController::startServer,
@@ -58,7 +68,7 @@ public final class MainView extends BorderPane {
                 serverController.snapshotProperty().get()
         );
 
-        TabPane navigation = createNavigation();
+        TabPane navigation = createNavigation(projectsView);
 
         setPadding(new Insets(16));
 
@@ -70,9 +80,11 @@ public final class MainView extends BorderPane {
         setTop(serverPanel);
         setCenter(navigation);
         setBottom(statusBar);
+
+        projectsController.loadProjects();
     }
 
-    private TabPane createNavigation() {
+    private TabPane createNavigation(ProjectsView projectsView) {
         TabPane navigation = new TabPane();
 
         navigation.getStyleClass().add("main-navigation");
@@ -82,7 +94,7 @@ public final class MainView extends BorderPane {
         );
 
         navigation.getTabs().addAll(
-                createTab("Projects", "Registered projects"),
+                new Tab("Projects", projectsView),
                 createTab("Access Policy", "File access rules"),
                 createTab("Settings", "Application settings"),
                 createTab("About", "About Project Context")
@@ -116,6 +128,10 @@ public final class MainView extends BorderPane {
                 snapshot.localPort(),
                 snapshot.busy(),
                 snapshot.operation()
+        );
+
+        serverPanel.setRestartRequired(
+                snapshot.restartRequired()
         );
 
         statusBar.render(
