@@ -1,5 +1,6 @@
 package io.github.w0nderfu11.projectcontext;
 
+import io.github.w0nderfu11.projectcontext.core.ProjectContextApplication;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfigurationStore;
 import org.junit.jupiter.api.Test;

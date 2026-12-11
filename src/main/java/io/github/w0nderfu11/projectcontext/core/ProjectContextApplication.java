@@ -1,4 +1,4 @@
-package io.github.w0nderfu11.projectcontext;
+package io.github.w0nderfu11.projectcontext.core;
 
 import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettingsService;
 import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettingsStore;
