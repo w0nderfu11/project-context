@@ -5,6 +5,7 @@ import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import org.junit.jupiter.api.AfterEach;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -165,11 +167,78 @@ class MainViewTest {
         });
     }
 
+    @Test
+    void shouldIntegrateAboutViewWithApplicationVersionAndLinkHandler()
+            throws Exception {
+
+        runOnFxThread(() -> {
+            List<String> openedUrls = new ArrayList<>();
+
+            MainView view = new MainView(
+                    applicationService,
+                    backgroundService,
+                    "2.3.4",
+                    openedUrls::add
+            );
+
+            TabPane navigation = navigation(view);
+
+            Tab aboutTab = navigation.getTabs().get(3);
+
+            navigation.getSelectionModel().select(aboutTab);
+
+            AboutView aboutView = assertInstanceOf(
+                    AboutView.class,
+                    aboutTab.getContent()
+            );
+
+            var scrollPane = (javafx.scene.control.ScrollPane)
+                    aboutView.lookup(".about-scroll-pane");
+
+            var content = scrollPane.getContent();
+
+            var version = (javafx.scene.control.Label)
+                    content.lookup(".about-version");
+
+            assertEquals(
+                    "Version 2.3.4 · MIT License",
+                    version.getText()
+            );
+
+            Hyperlink repositoryLink = content
+                    .lookupAll(".about-link")
+                    .stream()
+                    .map(Hyperlink.class::cast)
+                    .filter(link ->
+                            "GitHub repository".equals(link.getText())
+                    )
+                    .findFirst()
+                    .orElseThrow();
+
+            repositoryLink.fire();
+
+            assertEquals(
+                    List.of(
+                            "https://github.com/w0nderfu11/project-context"
+                    ),
+                    openedUrls
+            );
+
+            assertEquals(
+                    ServerState.STOPPED,
+                    applicationService.getServerState()
+            );
+
+            return null;
+        });
+    }
+
     private MainView createMainView() {
         return new MainView(
                 applicationService,
                 backgroundService,
-                "1.0.0"
+                "1.0.0",
+                url -> fail("Unexpected external link: " + url)
         );
     }
 

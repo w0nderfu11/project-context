@@ -4,6 +4,8 @@
 @import "navigation.css";
 @import "projects.css";
 @import "access-policy.css";
+@import "settings.css";
+@import "about.css";
 
 .main-view {
     -fx-background-color: #171b22;

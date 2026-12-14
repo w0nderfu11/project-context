@@ -40,11 +40,13 @@ The current implementation includes:
 - Filesystem access validation.
 - Strict JSON configuration validation.
 - Atomic replacement of individual configuration files.
-- Fail-closed application startup when required configuration is invalid
-  or missing.
+- Fail-closed MCP server startup when required configuration is
+  invalid, missing, or inconsistent.
 - Bounded file reading and content search.
 - Resource limits for supported MCP operations.
 - Sanitized errors for supported filesystem operations.
+- Local MCP server lifecycle management.
+- IPv4 loopback-only server binding.
 
 Access policies restrict access through Project Context.
 They do not replace operating system permissions or prevent
@@ -52,14 +54,24 @@ other applications from accessing local files.
 
 ## Configuration Security
 
-Project registrations and access policies are stored in external JSON
-files. The application currently loads `config/projects.json` and
-`config/policy.json` relative to its working directory, independently
-of registered project roots.
+Project registrations, access policies, and application settings
+are stored in external JSON files relative to the application's
+working directory:
 
-Both files must be present and valid before the MCP server starts.
-Invalid project registrations, an empty project registry, and access
-policy references to unregistered projects prevent application startup.
+- `config/projects.json`
+- `config/policy.json`
+- `config/settings.json`
+
+The desktop application initializes an empty project and policy
+configuration when both configuration files are missing.
+
+Missing application settings are initialized with default values.
+
+Existing invalid or inconsistent configuration files are not
+silently replaced.
+
+The desktop application can operate without registered projects.
+However, the MCP server cannot start with an empty project registry.
 
 Configuration loading rejects malformed JSON, duplicate JSON keys,
 unknown properties, missing or null required properties, and invalid
@@ -70,23 +82,52 @@ Configuration stores use temporary files in the destination directory
 and atomic replacement. If atomic replacement is unavailable, saving
 fails rather than falling back to a non-atomic replacement.
 
-Project and policy configuration management is local administrative
-functionality. No MCP tools are provided for adding or removing project
-registrations, modifying access policies, or writing or deleting files.
-Removing a project registration through the local configuration service
-does not delete the project's files. Removal is rejected when the
-persisted access policy contains an entry for that project.
+Project registration, access policy management, application settings,
+and server lifecycle management are local administrative functionality.
 
-Protect both configuration files and their parent directories against
+No MCP tools are provided for modifying configuration, controlling
+the server lifecycle, or writing or deleting project files.
+
+Removing a project registration does not delete the project's files.
+
+Removal is rejected when non-empty project-specific exclusion rules
+remain configured for that project.
+
+Protect configuration files and their parent directories against
 unauthorized modification using operating system permissions.
-Anyone able to modify these files may change which projects and files
-become accessible after the next application startup.
 
-Project configuration files may contain sensitive local paths and policy
+Anyone able to modify these files may change which projects and files
+become accessible after the next MCP server startup.
+
+Configuration files may contain sensitive local paths and policy
 information. If stored within a registered project, they are not
-automatically excluded from MCP access. Configure explicit exclusions
-where necessary and do not commit private configuration to public
-repositories.
+automatically excluded from MCP access.
+
+Configure explicit exclusions where necessary and do not commit
+private configuration to public repositories.
+
+## Network Security
+
+The MCP server binds exclusively to the IPv4 loopback address
+`127.0.0.1`.
+
+The server port is configurable, with `8765` as the default value.
+
+Project Context does not provide application-level authentication
+or TLS for its local MCP endpoint.
+
+Loopback binding restricts direct network access but does not
+provide authentication or isolation from other local processes.
+
+External access through tunnels, proxies, or other forwarding
+mechanisms must be secured independently.
+
+Users are responsible for configuring appropriate authentication,
+transport encryption, and network access restrictions when exposing
+the MCP endpoint beyond the local environment.
+
+The MCP endpoint should not be exposed directly to the public
+Internet.
 
 ## Known Limitations
 
@@ -116,6 +157,7 @@ filesystem access model.
 ### Access Policy Configuration
 
 Access policies depend on user-provided configuration.
+
 An empty access policy does not provide additional exclusions
 within registered project boundaries.
 
@@ -123,26 +165,41 @@ Users must explicitly configure exclusions for sensitive files
 and directories that should not be accessible through MCP.
 
 Git ignore rules do not restrict MCP filesystem access.
+
 Sensitive files and directories must be excluded explicitly
 through access policy configuration.
 
 ### Configuration Updates
 
-The active project registry and access policy are loaded at startup.
-Changes to configuration files do not affect a running MCP server
-until it is restarted.
+The MCP server uses an active configuration snapshot established
+during server startup.
 
-Removing a project registration or adding an exclusion on disk does
-not immediately revoke existing MCP access. Stop the server when
-immediate revocation is required, and restart it with the updated
-configuration before reconnecting clients.
+Changes to registered projects, access policies, and the configured
+server port do not affect a running MCP server until it is restarted.
+
+The desktop application indicates when detected differences between
+the persisted and active server configuration require a restart.
+
+External configuration file changes are not continuously monitored.
+
+Removing a project registration or adding an exclusion does not
+immediately revoke existing MCP access while the server is running.
+
+Stop the server when immediate revocation is required, and start it
+with the updated configuration before reconnecting clients.
+
+Stopping or restarting the server disconnects active MCP sessions.
 
 Atomic replacement applies to individual configuration files only.
-Updates to project and policy configuration are not a single
-transaction. Concurrent edits by independent configuration services,
-application instances, or external processes are not coordinated.
-Users should avoid concurrent configuration changes and keep both
-files consistent.
+
+Updates involving multiple configuration files are not a single
+transaction.
+
+Concurrent edits by independent configuration services, application
+instances, or external processes are not coordinated.
+
+Users should avoid concurrent configuration changes and maintain
+consistency between configuration files.
 
 ### External MCP Clients
 
@@ -174,10 +231,14 @@ Users should:
 - Exclude credentials, secrets, private keys, and sensitive files.
 - Protect configuration files and directories from unauthorized changes.
 - Use a trusted working directory when starting the application.
-- Keep private project registrations and access policies out of public
-  repositories and exclude sensitive configuration files from MCP access.
-- Avoid concurrent configuration edits and restart the server after
-  changing project registrations or access policies.
+- Keep private configuration files out of public repositories and
+  exclude sensitive configuration files from MCP access.
+- Avoid concurrent configuration edits.
+- Restart the server after changing project registrations,
+  access policies, or server settings.
+- Verify that pending security-related configuration changes
+  have been applied before connecting MCP clients.
+- Stop the server when MCP access is no longer required.
 - Review active access policies before connecting external clients.
 - Run the application with ordinary operating system permissions.
 - Avoid running the application with elevated privileges.

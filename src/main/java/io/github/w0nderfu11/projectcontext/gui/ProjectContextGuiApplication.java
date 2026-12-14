@@ -83,7 +83,8 @@ public final class ProjectContextGuiApplication extends Application {
         MainView mainView = new MainView(
                 applicationService,
                 backgroundOperationService,
-                applicationVersion
+                applicationVersion,
+                getHostServices()::showDocument
         );
 
         Scene scene = new Scene(mainView, 960, 640);

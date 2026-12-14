@@ -58,10 +58,8 @@ public final class AccessPolicyView extends VBox {
     private final Map<RuleType, VBox> ruleContainers =
             new EnumMap<>(RuleType.class);
 
-    private final Label status = new Label();
-
-    private final ProgressIndicator statusLoader =
-            new ProgressIndicator();
+    private final OperationStatusBar operationStatusBar =
+            new OperationStatusBar("policy");
 
     private final BooleanProperty busy =
             new SimpleBooleanProperty(false);
@@ -89,12 +87,11 @@ public final class AccessPolicyView extends VBox {
         configureScopeBox();
 
         ScrollPane scrollPane = createRulesScrollPane();
-        HBox statusRow = createStatusRow();
 
         getChildren().addAll(
                 createHeader(),
                 scrollPane,
-                statusRow
+                operationStatusBar
         );
 
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
@@ -175,40 +172,6 @@ public final class AccessPolicyView extends VBox {
         );
 
         return scrollPane;
-    }
-
-    private HBox createStatusRow() {
-        status.getStyleClass().add("policy-status");
-        status.setWrapText(true);
-        status.setMinWidth(0);
-
-        statusLoader.getStyleClass().add("policy-status-loader");
-
-        statusLoader.setMinSize(16, 16);
-        statusLoader.setPrefSize(16, 16);
-        statusLoader.setMaxSize(16, 16);
-
-        statusLoader.setProgress(
-                ProgressIndicator.INDETERMINATE_PROGRESS
-        );
-
-        statusLoader.managedProperty().bind(
-                statusLoader.visibleProperty()
-        );
-
-        statusLoader.setVisible(false);
-
-        HBox.setHgrow(status, Priority.ALWAYS);
-
-        HBox row = new HBox(
-                8,
-                statusLoader,
-                status
-        );
-
-        row.setAlignment(Pos.CENTER_LEFT);
-
-        return row;
     }
 
     private VBox createSection(RuleType type, String title) {
@@ -434,7 +397,11 @@ public final class AccessPolicyView extends VBox {
                 + rules.filePaths().size()
                 + rules.directoryPaths().size();
 
-        setStatus("Exclusion rules: " + total, false, false);
+        operationStatusBar.setStatus(
+                "Exclusion rules: " + total,
+                false,
+                false
+        );
     }
 
     private void renderSection(
@@ -509,33 +476,35 @@ public final class AccessPolicyView extends VBox {
 
     public void showLoading() {
         invalidateConfiguration();
-        setStatus("Loading access policy...", false, true);
+
+        operationStatusBar.setStatus(
+                "Loading access policy...",
+                false,
+                true
+        );
     }
 
     public void showAdding() {
-        setStatus("Adding exclusion rule...", false, true);
+        operationStatusBar.setStatus(
+                "Adding exclusion rule...",
+                false,
+                true
+        );
     }
 
     public void showRemoving() {
-        setStatus("Removing exclusion rule...", false, true);
+        operationStatusBar.setStatus(
+                "Removing exclusion rule...",
+                false,
+                true
+        );
     }
 
     public void showError(String message) {
-        setStatus(message, true, false);
-    }
-
-    private void setStatus(
-            String message,
-            boolean error,
-            boolean loading
-    ) {
-        status.getStyleClass().remove("policy-error");
-
-        if (error) {
-            status.getStyleClass().add("policy-error");
-        }
-
-        status.setText(message);
-        statusLoader.setVisible(loading);
+        operationStatusBar.setStatus(
+                message,
+                true,
+                false
+        );
     }
 }

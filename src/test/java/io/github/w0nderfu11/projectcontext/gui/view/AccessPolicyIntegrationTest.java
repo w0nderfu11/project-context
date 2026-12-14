@@ -93,7 +93,8 @@ class AccessPolicyIntegrationTest {
             mainView = new MainView(
                     applicationService,
                     backgroundService,
-                    "1.0.0"
+                    "1.0.0",
+                    url -> fail("Unexpected external link: " + url)
             );
 
             serverPanel = (ServerPanel) mainView.getTop();

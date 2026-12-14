@@ -4,22 +4,23 @@ import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
 import io.github.w0nderfu11.projectcontext.gui.controller.AccessPolicyController;
 import io.github.w0nderfu11.projectcontext.gui.controller.ProjectsController;
 import io.github.w0nderfu11.projectcontext.gui.controller.ServerController;
+import io.github.w0nderfu11.projectcontext.gui.controller.SettingsController;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import javafx.geometry.Insets;
-import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public final class MainView extends BorderPane {
 
     public MainView(
             ApplicationService applicationService,
             BackgroundOperationService backgroundService,
-            String applicationVersion
+            String applicationVersion,
+            Consumer<String> openDocument
     ) {
         getStyleClass().add("main-view");
 
@@ -34,6 +35,12 @@ public final class MainView extends BorderPane {
         StatusBar statusBar = new StatusBar(applicationVersion);
         ProjectsView projectsView = new ProjectsView();
         AccessPolicyView accessPolicyView = new AccessPolicyView();
+        SettingsView settingsView = new SettingsView();
+
+        AboutView aboutView = new AboutView(
+                applicationVersion,
+                openDocument
+        );
 
         ServerController serverController = new ServerController(
                 applicationService,
@@ -52,6 +59,14 @@ public final class MainView extends BorderPane {
         AccessPolicyController accessPolicyController =
                 new AccessPolicyController(
                         accessPolicyView,
+                        applicationService,
+                        backgroundService,
+                        serverController::setRestartRequired
+                );
+
+        SettingsController settingsController =
+                new SettingsController(
+                        settingsView,
                         applicationService,
                         backgroundService,
                         serverController::setRestartRequired
@@ -81,7 +96,10 @@ public final class MainView extends BorderPane {
         TabPane navigation = createNavigation(
                 projectsView,
                 accessPolicyView,
-                accessPolicyController
+                accessPolicyController,
+                settingsView,
+                settingsController,
+                aboutView
         );
 
         setPadding(new Insets(16));
@@ -101,7 +119,10 @@ public final class MainView extends BorderPane {
     private TabPane createNavigation(
             ProjectsView projectsView,
             AccessPolicyView accessPolicyView,
-            AccessPolicyController accessPolicyController
+            AccessPolicyController accessPolicyController,
+            SettingsView settingsView,
+            SettingsController settingsController,
+            AboutView aboutView
     ) {
         TabPane navigation = new TabPane();
 
@@ -122,29 +143,27 @@ public final class MainView extends BorderPane {
                 )
         );
 
+        Tab settingsTab = new Tab(
+                "Settings",
+                settingsView
+        );
+
+        settingsTab.setOnSelectionChanged(
+                event -> settingsController.setSelected(
+                        settingsTab.isSelected()
+                )
+        );
+
         navigation.getTabs().addAll(
                 new Tab("Projects", projectsView),
                 accessPolicyTab,
-                createTab("Settings", "Application settings"),
-                createTab("About", "About Project Context")
+                settingsTab,
+                new Tab("About", aboutView)
         );
 
         navigation.getSelectionModel().selectFirst();
 
         return navigation;
-    }
-
-    private Tab createTab(String name, String description) {
-        Label title = new Label(name);
-        title.getStyleClass().add("page-title");
-
-        Label subtitle = new Label(description);
-        subtitle.getStyleClass().add("page-description");
-
-        VBox content = new VBox(8, title, subtitle);
-        content.getStyleClass().add("page-content");
-
-        return new Tab(name, content);
     }
 
     private void renderServerState(
