@@ -1,6 +1,7 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
+import io.github.w0nderfu11.projectcontext.gui.controller.AccessPolicyController;
 import io.github.w0nderfu11.projectcontext.gui.controller.ProjectsController;
 import io.github.w0nderfu11.projectcontext.gui.controller.ServerController;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
@@ -32,6 +33,7 @@ public final class MainView extends BorderPane {
         ServerPanel serverPanel = new ServerPanel();
         StatusBar statusBar = new StatusBar(applicationVersion);
         ProjectsView projectsView = new ProjectsView();
+        AccessPolicyView accessPolicyView = new AccessPolicyView();
 
         ServerController serverController = new ServerController(
                 applicationService,
@@ -42,6 +44,14 @@ public final class MainView extends BorderPane {
         ProjectsController projectsController =
                 new ProjectsController(
                         projectsView,
+                        applicationService,
+                        backgroundService,
+                        serverController::setRestartRequired
+                );
+
+        AccessPolicyController accessPolicyController =
+                new AccessPolicyController(
+                        accessPolicyView,
                         applicationService,
                         backgroundService,
                         serverController::setRestartRequired
@@ -68,7 +78,11 @@ public final class MainView extends BorderPane {
                 serverController.snapshotProperty().get()
         );
 
-        TabPane navigation = createNavigation(projectsView);
+        TabPane navigation = createNavigation(
+                projectsView,
+                accessPolicyView,
+                accessPolicyController
+        );
 
         setPadding(new Insets(16));
 
@@ -84,7 +98,11 @@ public final class MainView extends BorderPane {
         projectsController.loadProjects();
     }
 
-    private TabPane createNavigation(ProjectsView projectsView) {
+    private TabPane createNavigation(
+            ProjectsView projectsView,
+            AccessPolicyView accessPolicyView,
+            AccessPolicyController accessPolicyController
+    ) {
         TabPane navigation = new TabPane();
 
         navigation.getStyleClass().add("main-navigation");
@@ -93,9 +111,20 @@ public final class MainView extends BorderPane {
                 TabPane.TabClosingPolicy.UNAVAILABLE
         );
 
+        Tab accessPolicyTab = new Tab(
+                "Access Policy",
+                accessPolicyView
+        );
+
+        accessPolicyTab.setOnSelectionChanged(
+                event -> accessPolicyController.setSelected(
+                        accessPolicyTab.isSelected()
+                )
+        );
+
         navigation.getTabs().addAll(
                 new Tab("Projects", projectsView),
-                createTab("Access Policy", "File access rules"),
+                accessPolicyTab,
                 createTab("Settings", "Application settings"),
                 createTab("About", "About Project Context")
         );

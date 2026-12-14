@@ -3,6 +3,7 @@
 @import "status-bar.css";
 @import "navigation.css";
 @import "projects.css";
+@import "access-policy.css";
 
 .main-view {
     -fx-background-color: #171b22;
