@@ -1,0 +1,108 @@
+.settings-view .settings-scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.settings-view .settings-scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.settings-view .settings-field-label {
+    -fx-text-fill: #dce5f3;
+    -fx-font-size: 13px;
+}
+
+.settings-view .settings-field {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-prompt-text-fill: #7c899b;
+    -fx-padding: 9px 12px;
+    -fx-highlight-fill: #4774d1;
+    -fx-highlight-text-fill: white;
+}
+
+.settings-view .settings-field:focused {
+    -fx-border-color: #7197e5;
+}
+
+.settings-view .settings-host-field {
+    -fx-background-color: #202630;
+    -fx-text-fill: #98a4b5;
+}
+
+.settings-view .settings-port-field:disabled {
+    -fx-opacity: 0.6;
+}
+
+.settings-view .settings-validation {
+    -fx-text-fill: #f19a9a;
+    -fx-font-size: 12px;
+}
+
+.settings-view .settings-save-button {
+    -fx-background-color: #4774d1;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #4774d1;
+    -fx-border-radius: 6px;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 9px 16px;
+    -fx-cursor: hand;
+}
+
+.settings-view .settings-save-button:hover {
+    -fx-background-color: #5985df;
+}
+
+.settings-view .settings-save-button:pressed {
+    -fx-background-color: #3963bc;
+}
+
+.settings-view .settings-save-button:focused {
+    -fx-border-color: #7197e5;
+}
+
+.settings-view .settings-save-button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.settings-view .settings-separator .line {
+    -fx-border-color: #353e4c transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.settings-view .settings-section-title {
+    -fx-text-fill: #edf1f7;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.settings-view .settings-limit-name {
+    -fx-text-fill: #98a4b5;
+}
+
+.settings-view .settings-limit-value {
+    -fx-text-fill: #dce5f3;
+}
+
+.settings-view .settings-status {
+    -fx-text-fill: #98a4b5;
+    -fx-font-size: 12px;
+}
+
+.settings-view .settings-status.settings-error {
+    -fx-text-fill: #f19a9a;
+}
+
+.settings-view .settings-status-loader {
+    -fx-progress-color: #8eaff0;
+    -fx-padding: 0;
+    -fx-spin-enabled: true;
+}

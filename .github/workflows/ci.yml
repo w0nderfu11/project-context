@@ -30,13 +30,23 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Verify with Maven (Linux and macOS)
-        if: runner.os != 'Windows'
-        run: sh ./mvnw -B clean verify
+      - name: Install virtual display (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+
+      - name: Verify with Maven (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a sh ./mvnw -B clean verify -Djavafx.tests=true
+
+      - name: Verify with Maven (macOS)
+        if: runner.os == 'macOS'
+        run: sh ./mvnw -B clean verify -Djavafx.tests=true
 
       - name: Verify with Maven (Windows)
         if: runner.os == 'Windows'
-        run: .\mvnw.cmd -B clean verify
+        run: .\mvnw.cmd -B clean verify "-Djavafx.tests=true"
 
       - name: Upload Surefire reports
         if: always()

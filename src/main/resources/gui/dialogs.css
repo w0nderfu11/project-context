@@ -1,0 +1,99 @@
+.app-dialog {
+    -fx-background-color: #222832;
+    -fx-base: #222832;
+    -fx-font-size: 13px;
+    -fx-text-background-color: #edf1f7;
+}
+
+.app-dialog > .header-panel {
+    -fx-background-color: #222832;
+    -fx-padding: 18px;
+}
+
+.app-dialog > .header-panel .label {
+    -fx-text-fill: #edf1f7;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.app-dialog > .content.label {
+    -fx-text-fill: #b5becc;
+    -fx-padding: 18px;
+}
+
+.app-dialog > .button-bar {
+    -fx-padding: 12px 18px 18px 18px;
+}
+
+.app-dialog .button {
+    -fx-background-color: #2b3340;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-font-weight: bold;
+    -fx-padding: 8px 20px;
+    -fx-cursor: hand;
+}
+
+.app-dialog .button:hover {
+    -fx-background-color: #384354;
+}
+
+.app-dialog .button:pressed {
+    -fx-background-color: #252d39;
+}
+
+.app-dialog .button:default {
+    -fx-background-color: #4774d1;
+    -fx-border-color: #4774d1;
+    -fx-text-fill: white;
+}
+
+.app-dialog .button:default:hover {
+    -fx-background-color: #5985df;
+}
+
+.app-dialog .button:default:pressed {
+    -fx-background-color: #3963bc;
+}
+
+.app-dialog .button:focused {
+    -fx-border-color: #7197e5;
+}
+
+.app-dialog .dialog-form {
+    -fx-padding: 18px;
+}
+
+.app-dialog .dialog-form .label {
+    -fx-text-fill: #dce5f3;
+}
+
+.app-dialog .dialog-form .text-field {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-prompt-text-fill: #7c899b;
+    -fx-padding: 9px 12px;
+    -fx-highlight-fill: #4774d1;
+    -fx-highlight-text-fill: white;
+}
+
+.app-dialog .dialog-form .text-field:focused {
+    -fx-border-color: #7197e5;
+}
+
+.app-dialog .dialog-form .dialog-description {
+    -fx-text-fill: #98a4b5;
+    -fx-font-size: 12px;
+}
+
+.app-dialog .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}

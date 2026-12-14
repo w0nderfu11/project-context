@@ -1,0 +1,204 @@
+.server-panel {
+    -fx-background-color: #222832;
+    -fx-background-radius: 10px;
+    -fx-border-color: #353e4c;
+    -fx-border-radius: 10px;
+    -fx-padding: 18px;
+}
+
+.server-panel .section-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #edf1f7;
+}
+
+.server-panel .field-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #98a4b5;
+}
+
+.server-panel .state-badge {
+    -fx-background-color: #303640;
+    -fx-background-radius: 20px;
+    -fx-padding: 6px 12px;
+}
+
+.server-panel .server-state {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b5becc;
+}
+
+.server-panel .state-indicator {
+    -fx-fill: #929ba9;
+}
+
+.server-panel .endpoint-field {
+    -fx-background-color: #191e26;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-prompt-text-fill: #7c899b;
+    -fx-padding: 10px 12px;
+    -fx-font-family: "Monospaced";
+    -fx-highlight-fill: #4774d1;
+    -fx-highlight-text-fill: white;
+}
+
+.server-panel .endpoint-field:focused {
+    -fx-border-color: #7197e5;
+    -fx-prompt-text-fill: #7c899b;
+}
+
+/*noinspection DuplicatedCode*/
+.server-panel .button {
+    -fx-background-color: #2b3340;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-text-fill: #dce5f3;
+    -fx-font-weight: bold;
+    -fx-padding: 9px 16px;
+    -fx-graphic-text-gap: 8px;
+    -fx-cursor: hand;
+}
+
+.server-panel .button:hover {
+    -fx-background-color: #384354;
+}
+
+.server-panel .button:pressed {
+    -fx-background-color: #252d39;
+}
+
+.server-panel .button:focused {
+    -fx-border-color: #7197e5;
+}
+
+.server-panel .start-button {
+    -fx-background-color: #4774d1;
+    -fx-border-color: #4774d1;
+    -fx-text-fill: white;
+}
+
+.server-panel .start-button:hover {
+    -fx-background-color: #5985df;
+}
+
+.server-panel .start-button:pressed {
+    -fx-background-color: #3963bc;
+}
+
+.server-panel .button-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #dce5f3;
+    -fx-stroke-width: 2px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.server-panel .start-button .button-icon {
+    -fx-stroke: white;
+}
+
+.server-panel .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.server-panel .start-button,
+.server-panel .stop-button,
+.server-panel .restart-button {
+    -fx-min-width: 110px;
+}
+
+.server-panel.server-running .state-badge {
+    -fx-background-color: #203d32;
+}
+
+.server-panel.server-running .state-indicator {
+    -fx-fill: #55b98b;
+}
+
+.server-panel.server-running .server-state {
+    -fx-text-fill: #7bd6a9;
+}
+
+.server-panel.server-failed .state-badge {
+    -fx-background-color: #492d34;
+}
+
+.server-panel.server-failed .state-indicator {
+    -fx-fill: #e57373;
+}
+
+.server-panel.server-failed .server-state {
+    -fx-text-fill: #f19a9a;
+}
+
+.server-panel.server-transition .state-badge {
+    -fx-background-color: #443820;
+}
+
+.server-panel.server-transition .state-indicator {
+    -fx-fill: #e6bd70;
+}
+
+.server-panel.server-transition .server-state {
+    -fx-text-fill: #e6bd70;
+}
+
+.server-panel .operation-loader {
+    -fx-progress-color: #edf1f7;
+    -fx-padding: 0;
+    -fx-opacity: 1;
+    -fx-spin-enabled: true;
+}
+
+.server-panel .start-button .operation-loader {
+    -fx-progress-color: #101827;
+}
+
+.server-panel .button.operation-active:disabled {
+    -fx-opacity: 1;
+    -fx-cursor: default;
+}
+
+.server-panel .restart-notice {
+    -fx-text-fill: #e6bd70;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+}
+
+.server-panel .restart-notice .button-icon {
+    -fx-stroke: #e6bd70;
+    -fx-stroke-width: 2px;
+}
+
+.server-panel .restart-button.restart-required {
+    -fx-background-color: #443820;
+    -fx-border-color: #8b7042;
+    -fx-text-fill: #e6bd70;
+}
+
+.server-panel .restart-button.restart-required .button-icon {
+    -fx-stroke: #e6bd70;
+}
+
+.server-panel .restart-button.restart-required:hover {
+    -fx-background-color: #55452a;
+    -fx-border-color: #a68a54;
+}
+
+.server-panel .restart-button.restart-required:pressed {
+    -fx-background-color: #3a301d;
+}
+
+.server-panel .restart-button.restart-required:focused {
+    -fx-border-color: #e6bd70;
+}

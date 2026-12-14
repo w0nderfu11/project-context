@@ -1,0 +1,176 @@
+.access-policy-view .policy-scope {
+    -fx-background-color: #2b3340;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #394352;
+    -fx-border-radius: 6px;
+    -fx-padding: 5px 8px;
+    -fx-cursor: hand;
+}
+
+.access-policy-view .policy-scope:hover {
+    -fx-background-color: #384354;
+}
+
+.access-policy-view .policy-scope:focused {
+    -fx-border-color: #7197e5;
+}
+
+.policy-scope .list-cell {
+    -fx-text-fill: #dce5f3;
+}
+
+.policy-scope .arrow {
+    -fx-background-color: #b5becc;
+}
+
+.policy-scope .combo-box-popup .list-view {
+    -fx-background-color: #222832;
+    -fx-border-color: #394352;
+}
+
+.policy-scope .combo-box-popup .list-cell {
+    -fx-background-color: #222832;
+    -fx-text-fill: #dce5f3;
+    -fx-padding: 8px 12px;
+}
+
+.policy-scope .combo-box-popup .list-cell:hover,
+.policy-scope .combo-box-popup .list-cell:selected {
+    -fx-background-color: #304a78;
+}
+
+.access-policy-view .policy-scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.access-policy-view .policy-scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.access-policy-view .policy-section {
+    -fx-background-color: #191e26;
+    -fx-background-radius: 6px;
+    -fx-border-color: #353e4c;
+    -fx-border-radius: 6px;
+    -fx-padding: 10px 14px;
+}
+
+.access-policy-view .policy-section-title {
+    -fx-text-fill: #edf1f7;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.access-policy-view .policy-rule-row {
+    -fx-padding: 0 0 0 2px;
+}
+
+.access-policy-view .policy-rule-value {
+    -fx-text-fill: #b5becc;
+}
+
+.access-policy-view .policy-placeholder {
+    -fx-text-fill: #7c899b;
+    -fx-font-size: 12px;
+}
+
+.access-policy-view .policy-action-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4px;
+    -fx-padding: 5px;
+    -fx-cursor: hand;
+}
+
+.access-policy-view .policy-action-button:focused {
+    -fx-background-color: #384354;
+}
+
+.access-policy-view .policy-action-button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.access-policy-view .policy-action-icon {
+    -fx-fill: transparent;
+    -fx-stroke-width: 2px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.access-policy-view .policy-add-button .policy-action-icon {
+    -fx-stroke: #8eaff0;
+}
+
+.access-policy-view .policy-remove-button .policy-action-icon {
+    -fx-stroke: #e19a9a;
+}
+
+.access-policy-view .policy-add-button:hover {
+    -fx-background-color: #304a78;
+}
+
+.access-policy-view .policy-remove-button:hover {
+    -fx-background-color: #492d34;
+}
+
+.access-policy-view .policy-status {
+    -fx-text-fill: #98a4b5;
+    -fx-font-size: 12px;
+}
+
+.access-policy-view .policy-status.policy-error {
+    -fx-text-fill: #f19a9a;
+}
+
+.access-policy-view .policy-help-icon {
+    -fx-background-color: transparent;
+    -fx-background-radius: 50%;
+    -fx-border-color: #98a4b5;
+    -fx-border-radius: 50%;
+    -fx-border-width: 1.5px;
+    -fx-text-fill: #98a4b5;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 0;
+}
+
+.access-policy-view .policy-help-icon:hover {
+    -fx-background-color: #304a78;
+    -fx-border-color: #8eaff0;
+    -fx-text-fill: #8eaff0;
+}
+
+.policy-help-tooltip {
+    -fx-background-color: #2b3340;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: #596577;
+    -fx-border-radius: 6px;
+    -fx-padding: 10px 12px;
+    -fx-text-fill: #edf1f7;
+    -fx-font-size: 13px;
+    -fx-font-weight: normal;
+    -fx-alignment: top-left;
+}
+
+.policy-help-tooltip .policy-help-description {
+    -fx-fill: #edf1f7;
+    -fx-font-size: 13px;
+    -fx-font-weight: normal;
+}
+
+.policy-help-tooltip .policy-help-examples {
+    -fx-fill: #98a4b5;
+    -fx-font-size: 12px;
+    -fx-font-weight: normal;
+}
+
+.access-policy-view .policy-status-loader {
+    -fx-progress-color: #8eaff0;
+    -fx-padding: 0;
+    -fx-spin-enabled: true;
+}

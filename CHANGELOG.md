@@ -10,6 +10,114 @@ Versions prior to 1.0.0 represent development milestones.
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-14
+
+### Added
+- JavaFX desktop application.
+- Desktop application lifecycle and graceful shutdown handling.
+- MCP server lifecycle management with start, stop, and restart
+  operations.
+- Server state indicators and operation progress feedback.
+- Active MCP endpoint display and clipboard copying.
+- Persistent application settings through `config/settings.json`.
+- Configurable MCP server port.
+- Automatic initialization of missing application settings.
+- Initial empty project and access policy configuration for
+  the desktop application.
+- Application-wide background operation management.
+- Restart-required detection based on persisted and active
+  configuration snapshots.
+- Desktop navigation with four dedicated sections:
+    - Projects.
+    - Access Policy.
+    - Settings.
+    - About.
+- Project management interface with directory selection,
+  registration, removal, and refresh operations.
+- Global and per-project access policy management interface.
+- Management of file name, extension, file path, and directory
+  path exclusion rules.
+- Server settings interface with port validation and persistence.
+- Application resource limit information.
+- Application information, version display, license information,
+  and external documentation links.
+- Application version loading from Maven build metadata.
+- Shared operation status component with loading and error states.
+- Confirmation dialogs for project removal, exclusion rule removal,
+  and server restart.
+- Dedicated JavaFX stylesheets and responsive application layout.
+
+### Changed
+- Separated desktop application lifecycle from MCP server lifecycle.
+- Refactored MCP server initialization and runtime management.
+- Introduced a centralized application service for local
+  configuration and server management.
+- Allowed the desktop application to operate without registered
+  projects while preserving server startup validation.
+- Preserved active server configuration until server restart.
+- Improved configuration validation and error reporting.
+- Reorganized core and GUI implementation packages.
+- Centralized background operation execution and GUI busy state
+  management.
+- Reduced duplicated GUI status and progress indicator logic.
+- Preserved all 11 existing read-only MCP tool contracts.
+- Updated cross-platform CI to execute JavaFX-enabled tests.
+- Added virtual display support for JavaFX testing on Linux.
+
+### Fixed
+- Improved server lifecycle state transitions and recovery
+  after operation failures.
+- Improved server resource cleanup during shutdown.
+- Corrected restart-required state handling after configuration
+  changes, configuration reversion, and server restart.
+- Prevented conflicting GUI operations during background execution.
+- Corrected deferred configuration loading when switching tabs
+  during active background operations.
+- Improved project selection and removal behavior.
+- Preserved access policy scope selection during configuration
+  refresh.
+- Improved GUI recovery after configuration loading and
+  persistence failures.
+- Handled configuration reload failures separately from
+  unsuccessful settings persistence.
+- Corrected layout, tooltip, loading indicator, and control
+  state behavior across the desktop application.
+
+### Security
+- Preserved IPv4 loopback-only MCP server binding.
+- Preserved read-only MCP access and existing filesystem
+  boundary restrictions.
+- Kept project registration, access policy management,
+  application settings, and server lifecycle management local.
+- Preserved strict JSON configuration validation and atomic
+  configuration file replacement.
+- Prevented MCP server startup with an empty or invalid
+  project registry.
+- Preserved project-specific access policy integrity during
+  project registration removal.
+- Added visible restart-required notifications for detected
+  pending configuration changes.
+- Documented application settings, server lifecycle behavior,
+  network security, and configuration update limitations
+  in `SECURITY.md`.
+
+### Testing
+- Added application settings and persistence tests.
+- Added application service and server lifecycle tests.
+- Added JavaFX application lifecycle tests.
+- Added background operation execution and shutdown tests.
+- Added GUI component and integration tests for server controls,
+  project management, access policy management, and settings.
+- Added About view and application navigation integration tests.
+- Verified configuration persistence, restart semantics,
+  active configuration isolation, and error recovery.
+- Verified deferred configuration loading and background
+  operation state management.
+- Completed manual functional testing of the desktop application.
+- Verified external documentation links.
+- 805 tests, 757 passed, 48 skipped, zero failures and errors
+  in the local Windows test run.
+
 ## 0.8.5 - 2026-12-03
 
 ### Added
