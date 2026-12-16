@@ -59,11 +59,20 @@ public final class CanonicalPaths {
             return realPath;
         }
 
-        if (!path.equals(realPath) || !same(path.toRealPath(LinkOption.NOFOLLOW_LINKS), realPath)) {
-            throw new ProjectPathViolationException("Unsafe path redirection detected");
+        if (path.equals(realPath) && same(path.toRealPath(LinkOption.NOFOLLOW_LINKS), realPath)) {
+            return realPath;
         }
 
-        return realPath;
+        // On macOS, Path.equals can be case-sensitive even on a case-insensitive volume.
+        if (!path.equals(realPath) && path.toString().equalsIgnoreCase(realPath.toString())) {
+            BasicFileAttributes attributes = readSafeAttributes(path);
+            Object key = attributes.fileKey();
+            if (attributes.isDirectory() && key != null && key.equals(readSafeAttributes(realPath).fileKey())) {
+                return realPath;
+            }
+        }
+
+        throw new ProjectPathViolationException("Unsafe path redirection detected");
     }
 
     public static BasicFileAttributes readSafeAttributes(Path path) throws IOException {
