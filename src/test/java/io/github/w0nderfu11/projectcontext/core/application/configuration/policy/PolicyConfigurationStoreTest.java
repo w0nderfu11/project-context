@@ -227,7 +227,7 @@ class PolicyConfigurationStoreTest {
 
         IOException exception = assertThrows(IOException.class, linkedStore::load);
 
-        assertEquals("Symbolic links are not allowed in the configuration path", exception.getMessage());
+        assertEquals("Symbolic links are not allowed", exception.getMessage());
         assertThrows(IOException.class, () -> linkedStore.save(PolicyConfiguration.empty()));
         assertEquals(VALID_JSON, Files.readString(original));
         try (Stream<Path> entries = Files.list(nested)) {
