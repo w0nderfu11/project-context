@@ -5,36 +5,27 @@ import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import io.github.w0nderfu11.projectcontext.gui.view.SettingsView;
+import java.io.IOException;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.util.concurrent.Callable;
-import java.util.function.Consumer;
-
 public final class SettingsController {
-
-    private record SettingsSnapshot(
-            int port,
-            boolean restartRequired
-    ) {
+    private record SettingsSnapshot(int port, boolean restartRequired) {
     }
 
-    private static final class SettingsReloadException
-            extends IOException {
-
+    private static final class SettingsReloadException extends IOException {
         private SettingsReloadException(Throwable cause) {
             super(
                     "The settings were saved, but the configuration "
                             + "could not be reloaded. Reopen the tab to retry.",
-                    cause
-            );
+                    cause);
         }
     }
 
-    private static final Logger log =
-            LoggerFactory.getLogger(SettingsController.class);
+    private static final Logger log = LoggerFactory.getLogger(SettingsController.class);
 
     private final SettingsView view;
     private final ApplicationService applicationService;
@@ -43,12 +34,8 @@ public final class SettingsController {
 
     private boolean refreshPending;
 
-    public SettingsController(
-            SettingsView view,
-            ApplicationService applicationService,
-            BackgroundOperationService backgroundService,
-            Consumer<Boolean> restartRequiredConsumer
-    ) {
+    public SettingsController(SettingsView view, ApplicationService applicationService,
+            BackgroundOperationService backgroundService, Consumer<Boolean> restartRequiredConsumer) {
         this.view = view;
         this.applicationService = applicationService;
         this.backgroundService = backgroundService;
@@ -63,8 +50,7 @@ public final class SettingsController {
                     if (!newValue && refreshPending) {
                         Platform.runLater(this::loadIfPending);
                     }
-                }
-        );
+                });
 
         view.setBusy(backgroundService.isBusy());
     }
@@ -85,92 +71,63 @@ public final class SettingsController {
 
         refreshPending = false;
 
-        execute(
-                view::showLoading,
-                this::readSettings,
-                view::showSettings,
-                "Failed to load settings"
-        );
+        execute(view::showLoading, this::readSettings, view::showSettings, "Failed to load settings", true);
     }
 
     private void saveSettings(int port) {
-        if (refreshPending
-                || backgroundService.isBusy()
-                || !view.canSave()) {
-
+        if (refreshPending || backgroundService.isBusy() || !view.canSave()) {
             return;
         }
 
-        execute(
-                view::showSaving,
-                () -> {
-                    applicationService.updatePort(port);
+        execute(view::showSaving, () -> {
+            applicationService.updatePort(port);
 
-                    return reloadAfterSave();
-                },
+            return reloadAfterSave();
+        },
                 view::showSaved,
-                "Failed to save settings"
-        );
+                "Failed to save settings",
+                false);
     }
 
-    private SettingsSnapshot readSettings()
-            throws IOException {
-
-        ApplicationConfiguration configuration =
-                applicationService.getConfiguration();
+    private SettingsSnapshot readSettings() throws IOException {
+        ApplicationConfiguration configuration = applicationService.getConfiguration();
 
         boolean restartRequired = applicationService
                 .getActiveConfiguration()
                 .map(active -> !active.equals(configuration))
                 .orElse(false);
 
-        return new SettingsSnapshot(
-                configuration.settings().port(),
-                restartRequired
-        );
+        return new SettingsSnapshot(configuration.settings().port(), restartRequired);
     }
 
-    private SettingsSnapshot reloadAfterSave()
-            throws IOException {
-
+    private SettingsSnapshot reloadAfterSave() throws IOException {
         try {
             return readSettings();
-
         } catch (Exception exception) {
             throw new SettingsReloadException(exception);
         }
     }
 
-    private void execute(
-            Runnable showOperation,
-            Callable<SettingsSnapshot> operation,
-            Consumer<Integer> showResult,
-            String errorMessage
-    ) {
+    private void execute(Runnable showOperation, Callable<SettingsSnapshot> operation, Consumer<Integer> showResult,
+            String errorMessage, boolean interruptible) {
         if (backgroundService.isBusy()) {
             return;
         }
 
         showOperation.run();
 
-        boolean accepted = backgroundService.execute(
-                operation,
-                result -> {
-                    showResult.accept(result.port());
+        boolean accepted = backgroundService.execute(operation, result -> {
+            showResult.accept(result.port());
 
-                    restartRequiredConsumer.accept(
-                            result.restartRequired()
-                    );
-                },
+            restartRequiredConsumer.accept(result.restartRequired());
+        },
                 failure -> {
                     log.error(errorMessage, failure);
 
                     if (failure instanceof SettingsReloadException) {
                         view.invalidateConfiguration();
 
-                        if (applicationService.getServerState()
-                                == ServerState.RUNNING) {
-
+                        if (applicationService.getServerState() == ServerState.RUNNING) {
                             restartRequiredConsumer.accept(true);
                         }
 
@@ -183,16 +140,12 @@ public final class SettingsController {
                             ? failure.getMessage()
                             : failure.getClass().getSimpleName();
 
-                    view.showError(
-                            errorMessage + ": " + message
-                    );
-                }
-        );
+                    view.showError(errorMessage + ": " + message);
+                },
+                interruptible);
 
         if (!accepted) {
-            view.showError(
-                    "Unable to start settings operation"
-            );
+            view.showError("Unable to start settings operation");
         }
     }
 }

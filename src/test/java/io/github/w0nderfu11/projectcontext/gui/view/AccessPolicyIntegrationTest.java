@@ -1,11 +1,29 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -29,24 +47,9 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
-
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class AccessPolicyIntegrationTest {
-
     @TempDir
     Path tempDir;
 
@@ -64,44 +67,23 @@ class AccessPolicyIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         Path root = tempDir.toRealPath();
-
         configurationDirectory = root.resolve("config");
-
-        applicationService = new ApplicationService(
-                configurationDirectory
-        );
-
+        applicationService = new ApplicationService(configurationDirectory);
         backgroundService = new BackgroundOperationService();
+        projectRoot = Files.createDirectory(root.resolve("projects"));
 
-        projectRoot = Files.createDirectory(
-                root.resolve("projects")
-        );
+        applicationService.addProject("alpha", Files.createDirectory(projectRoot.resolve("alpha")));
 
-        applicationService.addProject(
-                "alpha",
-                Files.createDirectory(projectRoot.resolve("alpha"))
-        );
-
-        applicationService.addProject(
-                "beta",
-                Files.createDirectory(projectRoot.resolve("beta"))
-        );
+        applicationService.addProject("beta", Files.createDirectory(projectRoot.resolve("beta")));
 
         applicationService.updatePort(availablePort());
 
         runOnFxThread(() -> {
             mainView = new MainView(
-                    applicationService,
-                    backgroundService,
-                    "1.0.0",
-                    url -> fail("Unexpected external link: " + url)
-            );
+                    applicationService, backgroundService, "1.0.0", url -> fail("Unexpected external link: " + url));
 
             serverPanel = (ServerPanel) mainView.getTop();
-
-            policyView = (AccessPolicyView) navigation()
-                    .getTabs().get(1).getContent();
-
+            policyView = (AccessPolicyView) navigation().getTabs().get(1).getContent();
             stage = new Stage();
             stage.setScene(new Scene(mainView, 960, 640));
             stage.show();
@@ -128,12 +110,7 @@ class AccessPolicyIntegrationTest {
                 if (backgroundService != null) {
                     backgroundService.shutdown();
 
-                    assertTrue(
-                            backgroundService.awaitTermination(
-                                    10,
-                                    TimeUnit.SECONDS
-                            )
-                    );
+                    assertTrue(backgroundService.awaitTermination(10, TimeUnit.SECONDS));
                 }
             } finally {
                 if (applicationService != null) {
@@ -145,20 +122,11 @@ class AccessPolicyIntegrationTest {
 
     @Test
     void shouldLoadInitialConfiguration() throws Exception {
-        assertEquals(
-                PolicyConfiguration.empty(),
-                savedPolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), savedPolicy());
 
         assertDisplayedRules(PolicyRules.empty());
 
-        assertScopeNames(
-                List.of(
-                        "Global",
-                        "Project: alpha",
-                        "Project: beta"
-                )
-        );
+        assertScopeNames(List.of("Global", "Project: alpha", "Project: beta"));
 
         assertRestartRequired(false);
 
@@ -166,16 +134,26 @@ class AccessPolicyIntegrationTest {
             assertNull(policyView.getSelectedProjectName());
             assertTrue(policyView.canEditRules());
 
-            assertEquals(
-                    4,
-                    rulesContent()
-                            .lookupAll(".policy-placeholder")
-                            .size()
-            );
+            assertEquals(4, rulesContent().lookupAll(".policy-placeholder").size());
 
             assertFalse(loader().isVisible());
 
             return null;
+        });
+    }
+
+    @Test
+    void shouldShowFileNameAndExtensionExamples() throws Exception {
+        interactWithDialog(() -> addButton("File names"), pane -> {
+            assertEquals(".env", valueField(pane).getPromptText());
+
+            dialogButton(pane, "Cancel").fire();
+        });
+
+        interactWithDialog(() -> addButton("Extensions"), pane -> {
+            assertEquals(".log", valueField(pane).getPromptText());
+
+            dialogButton(pane, "Cancel").fire();
         });
     }
 
@@ -187,11 +165,7 @@ class AccessPolicyIntegrationTest {
         addRule("Directory paths", ".git");
 
         PolicyRules expected = new PolicyRules(
-                List.of(".env"),
-                List.of(".log"),
-                List.of("config/secrets.json"),
-                List.of(".git")
-        );
+                List.of(".env"), List.of(".log"), List.of("config/secrets.json"), List.of(".git"));
 
         assertEquals(expected, savedPolicy().global());
         assertDisplayedRules(expected);
@@ -206,47 +180,36 @@ class AccessPolicyIntegrationTest {
         removeRule("File paths", "config/secrets.json");
         removeRule("Directory paths", ".git");
 
-        assertEquals(
-                PolicyConfiguration.empty(),
-                savedPolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), savedPolicy());
 
         assertDisplayedRules(PolicyRules.empty());
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldValidateBlankInputAndCancelDialogs()
-            throws Exception {
+    void shouldValidateBlankInputAndCancelDialogs() throws Exception {
+        interactWithDialog(() -> addButton("File names"), pane -> {
+            TextField field = valueField(pane);
+            Button add = dialogButton(pane, "Add Rule");
 
-        interactWithDialog(
-                () -> addButton("File names"),
-                pane -> {
-                    TextField field = valueField(pane);
-                    Button add = dialogButton(pane, "Add Rule");
+            assertTrue(add.isDisabled());
 
-                    assertTrue(add.isDisabled());
+            field.setText("   ");
 
-                    field.setText("   ");
+            assertTrue(add.isDisabled());
 
-                    assertTrue(add.isDisabled());
+            field.setText("\u00A0\u00A0");
 
-                    field.setText("\u00A0\u00A0");
+            assertTrue(add.isDisabled());
 
-                    assertTrue(add.isDisabled());
+            field.setText(".env");
 
-                    field.setText(".env");
+            assertFalse(add.isDisabled());
 
-                    assertFalse(add.isDisabled());
+            dialogButton(pane, "Cancel").fire();
+        });
 
-                    dialogButton(pane, "Cancel").fire();
-                }
-        );
-
-        assertEquals(
-                PolicyConfiguration.empty(),
-                savedPolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), savedPolicy());
 
         assertDisplayedRules(PolicyRules.empty());
 
@@ -254,27 +217,13 @@ class AccessPolicyIntegrationTest {
 
         PolicyConfiguration beforeRemoval = savedPolicy();
 
-        interactWithDialog(
-                () -> removeButton("File names", ".env"),
-                pane -> {
-                    assertTrue(
-                            pane.getContentText()
-                                    .contains("Scope: Global")
-                    );
+        interactWithDialog(() -> removeButton("File names", ".env"), pane -> {
+            assertTrue(pane.getContentText().contains("Scope: Global"));
+            assertTrue(pane.getContentText().contains("Rule type: File name"));
+            assertTrue(pane.getContentText().contains("Value: .env"));
 
-                    assertTrue(
-                            pane.getContentText()
-                                    .contains("Rule type: File name")
-                    );
-
-                    assertTrue(
-                            pane.getContentText()
-                                    .contains("Value: .env")
-                    );
-
-                    dialogButton(pane, "Cancel").fire();
-                }
-        );
+            dialogButton(pane, "Cancel").fire();
+        });
 
         assertEquals(beforeRemoval, savedPolicy());
 
@@ -283,9 +232,7 @@ class AccessPolicyIntegrationTest {
     }
 
     @Test
-    void shouldRejectInvalidRulesAndPreserveConfiguration()
-            throws Exception {
-
+    void shouldRejectInvalidRulesAndPreserveConfiguration() throws Exception {
         addRule("File names", ".env");
 
         PolicyConfiguration expected = savedPolicy();
@@ -327,12 +274,7 @@ class AccessPolicyIntegrationTest {
 
         addRule("Extensions", ".pem");
 
-        PolicyRules recovered = new PolicyRules(
-                List.of(".env"),
-                List.of(".pem"),
-                List.of(),
-                List.of()
-        );
+        PolicyRules recovered = new PolicyRules(List.of(".env"), List.of(".pem"), List.of(), List.of());
 
         assertEquals(recovered, savedPolicy().global());
 
@@ -340,9 +282,7 @@ class AccessPolicyIntegrationTest {
     }
 
     @Test
-    void shouldIsolateGlobalAndProjectRules()
-            throws Exception {
-
+    void shouldIsolateGlobalAndProjectRules() throws Exception {
         addRule("File names", ".env");
 
         selectScope("Project: alpha");
@@ -352,27 +292,10 @@ class AccessPolicyIntegrationTest {
         addRule("File names", ".env");
         addRule("Directory paths", ".pem");
 
-        PolicyRules global = new PolicyRules(
-                List.of(".env"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
+        PolicyRules global = new PolicyRules(List.of(".env"), List.of(), List.of(), List.of());
+        PolicyRules project = new PolicyRules(List.of(".env"), List.of(), List.of(), List.of(".pem"));
 
-        PolicyRules project = new PolicyRules(
-                List.of(".env"),
-                List.of(),
-                List.of(),
-                List.of(".pem")
-        );
-
-        assertEquals(
-                new PolicyConfiguration(
-                        global,
-                        Map.of("alpha", project)
-                ),
-                savedPolicy()
-        );
+        assertEquals(new PolicyConfiguration(global, Map.of("alpha", project)), savedPolicy());
 
         assertDisplayedRules(project);
 
@@ -393,16 +316,12 @@ class AccessPolicyIntegrationTest {
 
         assertDisplayedRules(PolicyRules.empty());
 
-        assertEquals(
-                new PolicyConfiguration(global, Map.of()),
-                savedPolicy()
-        );
+        assertEquals(new PolicyConfiguration(global, Map.of()), savedPolicy());
 
         assertTrue(
                 applicationService.getConfiguration()
                         .projects().projects()
-                        .containsKey("alpha")
-        );
+                        .containsKey("alpha"));
 
         selectScope("Global");
 
@@ -410,34 +329,17 @@ class AccessPolicyIntegrationTest {
     }
 
     @Test
-    void shouldRefreshProjectsAndPreserveSelectedScope()
-            throws Exception {
-
+    void shouldRefreshProjectsAndPreserveSelectedScope() throws Exception {
         selectScope("Project: beta");
 
-        applicationService.addProject(
-                "gamma",
-                Files.createDirectory(
-                        projectRoot.resolve("gamma")
-                )
-        );
+        applicationService.addProject("gamma", Files.createDirectory(projectRoot.resolve("gamma")));
 
         reopenAccessPolicy();
 
-        assertScopeNames(
-                List.of(
-                        "Global",
-                        "Project: alpha",
-                        "Project: beta",
-                        "Project: gamma"
-                )
-        );
+        assertScopeNames(List.of("Global", "Project: alpha", "Project: beta", "Project: gamma"));
 
         runOnFxThread(() -> {
-            assertEquals(
-                    "beta",
-                    policyView.getSelectedProjectName()
-            );
+            assertEquals("beta", policyView.getSelectedProjectName());
 
             return null;
         });
@@ -446,13 +348,7 @@ class AccessPolicyIntegrationTest {
 
         reopenAccessPolicy();
 
-        assertScopeNames(
-                List.of(
-                        "Global",
-                        "Project: alpha",
-                        "Project: gamma"
-                )
-        );
+        assertScopeNames(List.of("Global", "Project: alpha", "Project: gamma"));
 
         runOnFxThread(() -> {
             assertNull(policyView.getSelectedProjectName());
@@ -465,66 +361,40 @@ class AccessPolicyIntegrationTest {
     }
 
     @Test
-    void shouldClearRestartNoticeWhenRulesAreReverted()
-            throws Exception {
-
+    void shouldClearRestartNoticeWhenRulesAreReverted() throws Exception {
         startServer();
 
-        assertEquals(
-                PolicyConfiguration.empty(),
-                activePolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), activePolicy());
 
         addRule("File names", ".env");
 
-        assertTrue(
-                savedPolicy().global().fileNames()
-                        .contains(".env")
-        );
+        assertTrue(savedPolicy().global().fileNames().contains(".env"));
 
-        assertEquals(
-                PolicyConfiguration.empty(),
-                activePolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), activePolicy());
 
         assertRestartRequired(true);
 
         removeRule("File names", ".env");
 
-        assertEquals(
-                PolicyConfiguration.empty(),
-                savedPolicy()
-        );
-
+        assertEquals(PolicyConfiguration.empty(), savedPolicy());
         assertEquals(savedPolicy(), activePolicy());
 
         assertRestartRequired(false);
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
     }
 
     @Test
-    void shouldApplyPolicyChangesOnlyAfterRestart()
-            throws Exception {
-
+    void shouldApplyPolicyChangesOnlyAfterRestart() throws Exception {
         startServer();
 
         addRule("Extensions", ".key");
 
         assertRestartRequired(true);
 
-        assertFalse(
-                activePolicy().global().extensions()
-                        .contains(".key")
-        );
+        assertFalse(activePolicy().global().extensions().contains(".key"));
 
-        interactWithDialog(
-                () -> serverButton("restart-button"),
-                pane -> dialogButton(pane, "Cancel").fire()
-        );
+        interactWithDialog(() -> serverButton("restart-button"), pane -> dialogButton(pane, "Cancel").fire());
 
         assertRestartRequired(true);
 
@@ -532,22 +402,12 @@ class AccessPolicyIntegrationTest {
 
         assertRestartRequired(true);
 
-        interactWithDialog(
-                () -> serverButton("restart-button"),
-                pane -> dialogButton(pane, "Restart").fire()
-        );
+        interactWithDialog(() -> serverButton("restart-button"), pane -> dialogButton(pane, "Restart").fire());
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
-
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
         assertEquals(savedPolicy(), activePolicy());
 
-        assertTrue(
-                activePolicy().global().extensions()
-                        .contains(".key")
-        );
+        assertTrue(activePolicy().global().extensions().contains(".key"));
 
         assertRestartRequired(false);
 
@@ -555,10 +415,7 @@ class AccessPolicyIntegrationTest {
 
         assertRestartRequired(true);
 
-        assertTrue(
-                activePolicy().global().extensions()
-                        .contains(".key")
-        );
+        assertTrue(activePolicy().global().extensions().contains(".key"));
 
         runOnFxThread(() -> {
             serverButton("stop-button").fire();
@@ -568,32 +425,20 @@ class AccessPolicyIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.STOPPED,
-                applicationService.getServerState()
-        );
-
-        assertEquals(
-                PolicyConfiguration.empty(),
-                savedPolicy()
-        );
+        assertEquals(ServerState.STOPPED, applicationService.getServerState());
+        assertEquals(PolicyConfiguration.empty(), savedPolicy());
 
         assertRestartRequired(false);
 
         startServer();
 
-        assertEquals(
-                PolicyConfiguration.empty(),
-                activePolicy()
-        );
+        assertEquals(PolicyConfiguration.empty(), activePolicy());
 
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldDeferPolicyLoadingWhileBackgroundServiceIsBusy()
-            throws Exception {
-
+    void shouldDeferPolicyLoadingWhileBackgroundServiceIsBusy() throws Exception {
         runOnFxThread(() -> {
             navigation().getSelectionModel().selectFirst();
 
@@ -605,10 +450,7 @@ class AccessPolicyIntegrationTest {
 
             assertFalse(policyView.canEditRules());
 
-            assertEquals(
-                    "Loading access policy...",
-                    status().getText()
-            );
+            assertEquals("Loading access policy...", status().getText());
 
             assertTrue(loader().isVisible());
 
@@ -617,10 +459,7 @@ class AccessPolicyIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
 
         assertDisplayedRules(PolicyRules.empty());
 
@@ -635,17 +474,11 @@ class AccessPolicyIntegrationTest {
     }
 
     @Test
-    void shouldRecoverAfterConfigurationLoadingFailure()
-            throws Exception {
-
+    void shouldRecoverAfterConfigurationLoadingFailure() throws Exception {
         addRule("File names", ".env");
 
         PolicyConfiguration expected = savedPolicy();
-
-        Path policyFile = configurationDirectory.resolve(
-                "policy.json"
-        );
-
+        Path policyFile = configurationDirectory.resolve("policy.json");
         String originalContent = Files.readString(policyFile);
 
         try {
@@ -654,38 +487,19 @@ class AccessPolicyIntegrationTest {
             reopenAccessPolicy();
 
             runOnFxThread(() -> {
-                assertTrue(
-                        status().getText()
-                                .contains("Failed to load access policy")
-                );
-
-                assertTrue(
-                        status().getStyleClass()
-                                .contains("policy-error")
-                );
+                assertTrue(status().getText().contains("Failed to load access policy"));
+                assertTrue(status().getStyleClass().contains("policy-error"));
 
                 assertFalse(loader().isVisible());
-
                 assertFalse(policyView.canEditRules());
                 assertTrue(scopeBox().isDisabled());
+                assertTrue(ruleValues("File names").contains(".env"));
 
-                assertTrue(
-                        ruleValues("File names").contains(".env")
-                );
-
-                for (String section : List.of(
-                        "File names",
-                        "Extensions",
-                        "File paths",
-                        "Directory paths"
-                )) {
+                for (String section : List.of("File names", "Extensions", "File paths", "Directory paths")) {
                     assertTrue(addButton(section).isDisabled());
                 }
 
-                assertTrue(
-                        removeButton("File names", ".env")
-                                .isDisabled()
-                );
+                assertTrue(removeButton("File names", ".env").isDisabled());
 
                 return null;
             });
@@ -737,36 +551,19 @@ class AccessPolicyIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
     }
 
-    private void addRule(
-            String section,
-            String value
-    ) throws Exception {
+    private void addRule(String section, String value) throws Exception {
+        interactWithDialog(() -> addButton(section), pane -> {
+            valueField(pane).setText(value);
 
-        interactWithDialog(
-                () -> addButton(section),
-                pane -> {
-                    valueField(pane).setText(value);
-
-                    dialogButton(pane, "Add Rule").fire();
-                }
-        );
+            dialogButton(pane, "Add Rule").fire();
+        });
     }
 
-    private void removeRule(
-            String section,
-            String value
-    ) throws Exception {
-
-        interactWithDialog(
-                () -> removeButton(section, value),
-                pane -> dialogButton(pane, "Remove").fire()
-        );
+    private void removeRule(String section, String value) throws Exception {
+        interactWithDialog(() -> removeButton(section, value), pane -> dialogButton(pane, "Remove").fire());
     }
 
     private void selectScope(String scope) throws Exception {
@@ -783,12 +580,8 @@ class AccessPolicyIntegrationTest {
     }
 
     private void interactWithDialog(
-            Supplier<Button> triggerSupplier,
-            Consumer<DialogPane> interaction
-    ) throws Exception {
-
-        CompletableFuture<Void> result =
-                new CompletableFuture<>();
+            Supplier<Button> triggerSupplier, Consumer<DialogPane> interaction) throws Exception {
+        CompletableFuture<Void> result = new CompletableFuture<>();
 
         runOnFxThread(() -> {
             Button trigger = triggerSupplier.get();
@@ -803,12 +596,8 @@ class AccessPolicyIntegrationTest {
                     pane = Window.getWindows()
                             .stream()
                             .filter(Window::isShowing)
-                            .filter(window ->
-                                    window.getScene() != null
-                            )
-                            .map(window ->
-                                    window.getScene().getRoot()
-                            )
+                            .filter(window -> window.getScene() != null)
+                            .map(window -> window.getScene().getRoot())
                             .filter(DialogPane.class::isInstance)
                             .map(DialogPane.class::cast)
                             .findFirst()
@@ -817,20 +606,15 @@ class AccessPolicyIntegrationTest {
                     interaction.accept(pane);
 
                     result.complete(null);
-
                 } catch (Throwable failure) {
                     result.completeExceptionally(failure);
-
                 } finally {
                     if (pane != null
                             && pane.getScene() != null
                             && pane.getScene()
                             .getWindow()
                             .isShowing()) {
-
-                        Button cancel = (Button) pane.lookupButton(
-                                ButtonType.CANCEL
-                        );
+                        Button cancel = (Button) pane.lookupButton(ButtonType.CANCEL);
 
                         if (cancel != null) {
                             cancel.fire();
@@ -850,8 +634,7 @@ class AccessPolicyIntegrationTest {
     }
 
     private void awaitIdle() throws Exception {
-        CompletableFuture<Void> idle =
-                new CompletableFuture<>();
+        CompletableFuture<Void> idle = new CompletableFuture<>();
 
         runOnFxThread(() -> {
             completeWhenIdle(idle);
@@ -862,86 +645,48 @@ class AccessPolicyIntegrationTest {
         idle.get(10, TimeUnit.SECONDS);
     }
 
-    private void completeWhenIdle(
-            CompletableFuture<Void> idle
-    ) {
+    private void completeWhenIdle(CompletableFuture<Void> idle) {
         if (!backgroundService.isBusy()) {
             idle.complete(null);
             return;
         }
 
-        backgroundService.busyProperty().addListener(
-                new ChangeListener<>() {
+        backgroundService.busyProperty().addListener(new ChangeListener<>() {
+            @Override
+            public void changed(
+                    ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
+                if (!newValue) {
+                    observable.removeListener(this);
 
-                    @Override
-                    public void changed(
-                            ObservableValue<? extends Boolean> observable,
-                            Boolean oldValue,
-                            Boolean newValue
-                    ) {
-                        if (!newValue) {
-                            observable.removeListener(this);
-
-                            Platform.runLater(
-                                    () -> completeWhenIdle(idle)
-                            );
-                        }
-                    }
+                    Platform.runLater(() -> completeWhenIdle(idle));
                 }
-        );
+            }
+        });
     }
 
-    private PolicyConfiguration savedPolicy()
-            throws Exception {
-
+    private PolicyConfiguration savedPolicy() throws Exception {
         return applicationService.getConfiguration().policy();
     }
 
     private PolicyConfiguration activePolicy() {
-        return applicationService.getActiveConfiguration()
-                .orElseThrow()
-                .policy();
+        return applicationService.getActiveConfiguration().orElseThrow().policy();
     }
 
-    private void assertDisplayedRules(PolicyRules expected)
-            throws Exception {
-
+    private void assertDisplayedRules(PolicyRules expected) throws Exception {
         runOnFxThread(() -> {
-            assertEquals(
-                    expected.fileNames(),
-                    ruleValues("File names")
-            );
-
-            assertEquals(
-                    expected.extensions(),
-                    ruleValues("Extensions")
-            );
-
-            assertEquals(
-                    expected.filePaths(),
-                    ruleValues("File paths")
-            );
-
-            assertEquals(
-                    expected.directoryPaths(),
-                    ruleValues("Directory paths")
-            );
+            assertEquals(expected.fileNames(), ruleValues("File names"));
+            assertEquals(expected.extensions(), ruleValues("Extensions"));
+            assertEquals(expected.filePaths(), ruleValues("File paths"));
+            assertEquals(expected.directoryPaths(), ruleValues("Directory paths"));
 
             int total = expected.fileNames().size()
                     + expected.extensions().size()
                     + expected.filePaths().size()
                     + expected.directoryPaths().size();
 
-            assertEquals(
-                    "Exclusion rules: " + total,
-                    status().getText()
-            );
+            assertEquals("Exclusion rules: " + total, status().getText());
 
-            assertFalse(
-                    status().getStyleClass()
-                            .contains("policy-error")
-            );
-
+            assertFalse(status().getStyleClass().contains("policy-error"));
             assertFalse(loader().isVisible());
             assertFalse(loader().isManaged());
 
@@ -949,42 +694,24 @@ class AccessPolicyIntegrationTest {
         });
     }
 
-    private void assertOperationError(String expected)
-            throws Exception {
-
+    private void assertOperationError(String expected) throws Exception {
         runOnFxThread(() -> {
-            assertTrue(
-                    status().getText()
-                            .contains("Failed to add exclusion rule")
-            );
-
-            assertTrue(
-                    status().getText().contains(expected),
-                    status().getText()
-            );
-
-            assertTrue(
-                    status().getStyleClass()
-                            .contains("policy-error")
-            );
+            assertTrue(status().getText().contains("Failed to add exclusion rule"));
+            assertTrue(status().getText().contains(expected), status().getText());
+            assertTrue(status().getStyleClass().contains("policy-error"));
 
             assertFalse(loader().isVisible());
             assertFalse(loader().isManaged());
 
             assertTrue(policyView.canEditRules());
 
-            assertEquals(
-                    List.of(".env"),
-                    ruleValues("File names")
-            );
+            assertEquals(List.of(".env"), ruleValues("File names"));
 
             return null;
         });
     }
 
-    private void assertScopeNames(List<String> expected)
-            throws Exception {
-
+    private void assertScopeNames(List<String> expected) throws Exception {
         runOnFxThread(() -> {
             assertEquals(expected, scopeNames());
 
@@ -992,13 +719,8 @@ class AccessPolicyIntegrationTest {
         });
     }
 
-    private void assertRestartRequired(boolean expected)
-            throws Exception {
-
-        assertEquals(
-                expected,
-                applicationService.isRestartRequired()
-        );
+    private void assertRestartRequired(boolean expected) throws Exception {
+        assertEquals(expected, applicationService.isRestartRequired());
 
         runOnFxThread(() -> {
             var notice = serverPanel.lookup(".restart-notice");
@@ -1010,8 +732,7 @@ class AccessPolicyIntegrationTest {
                     expected,
                     serverButton("restart-button")
                             .getStyleClass()
-                            .contains("restart-required")
-            );
+                            .contains("restart-required"));
 
             return null;
         });
@@ -1026,16 +747,11 @@ class AccessPolicyIntegrationTest {
     }
 
     private List<String> scopeNames() {
-        return scopeBox().getItems()
-                .stream()
-                .map(Object::toString)
-                .toList();
+        return scopeBox().getItems().stream().map(Object::toString).toList();
     }
 
     private Parent rulesContent() {
-        ScrollPane scrollPane = (ScrollPane) policyView.lookup(
-                ".policy-scroll-pane"
-        );
+        ScrollPane scrollPane = (ScrollPane) policyView.lookup(".policy-scroll-pane");
 
         return (Parent) scrollPane.getContent();
     }
@@ -1046,9 +762,7 @@ class AccessPolicyIntegrationTest {
                 .stream()
                 .map(Parent.class::cast)
                 .filter(section -> {
-                    Label heading = (Label) section.lookup(
-                            ".policy-section-title"
-                    );
+                    Label heading = (Label) section.lookup(".policy-section-title");
 
                     return title.equals(heading.getText());
                 })
@@ -1067,22 +781,15 @@ class AccessPolicyIntegrationTest {
     }
 
     private Button addButton(String title) {
-        return (Button) section(title)
-                .lookup(".policy-add-button");
+        return (Button) section(title).lookup(".policy-add-button");
     }
 
-    private Button removeButton(
-            String title,
-            String value
-    ) {
+    private Button removeButton(String title, String value) {
         return section(title)
                 .lookupAll(".policy-remove-button")
                 .stream()
                 .map(Button.class::cast)
-                .filter(button ->
-                        ("Remove rule: " + value)
-                                .equals(button.getAccessibleText())
-                )
+                .filter(button -> ("Remove rule: " + value).equals(button.getAccessibleText()))
                 .findFirst()
                 .orElseThrow();
     }
@@ -1096,19 +803,14 @@ class AccessPolicyIntegrationTest {
     }
 
     private ProgressIndicator loader() {
-        return (ProgressIndicator) policyView.lookup(
-                ".policy-status-loader"
-        );
+        return (ProgressIndicator) policyView.lookup(".policy-status-loader");
     }
 
     private static TextField valueField(DialogPane pane) {
         return (TextField) pane.lookup(".text-field");
     }
 
-    private static Button dialogButton(
-            DialogPane pane,
-            String text
-    ) {
+    private static Button dialogButton(DialogPane pane, String text) {
         ButtonType type = pane.getButtonTypes()
                 .stream()
                 .filter(button -> text.equals(button.getText()))
@@ -1119,11 +821,7 @@ class AccessPolicyIntegrationTest {
     }
 
     private static int availablePort() throws Exception {
-        try (ServerSocket socket = new ServerSocket(
-                0,
-                1,
-                InetAddress.getByName("127.0.0.1")
-        )) {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             return socket.getLocalPort();
         }
     }

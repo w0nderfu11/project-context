@@ -1,5 +1,11 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
 import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettingsStore;
 import io.github.w0nderfu11.projectcontext.core.security.PolicyScope;
@@ -7,6 +13,12 @@ import io.github.w0nderfu11.projectcontext.core.security.RuleType;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -29,20 +41,9 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class SettingsIntegrationTest {
-
     @TempDir
     Path tempDir;
 
@@ -63,28 +64,15 @@ class SettingsIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         Path root = tempDir.toRealPath();
-
         configurationDirectory = root.resolve("config");
-
-        applicationService = new ApplicationService(
-                configurationDirectory
-        );
-
+        applicationService = new ApplicationService(configurationDirectory);
         backgroundService = new BackgroundOperationService();
+        projectRoot = Files.createDirectory(root.resolve("projects"));
 
-        projectRoot = Files.createDirectory(
-                root.resolve("projects")
-        );
+        applicationService.addProject("alpha", Files.createDirectory(projectRoot.resolve("alpha")));
 
-        applicationService.addProject(
-                "alpha",
-                Files.createDirectory(projectRoot.resolve("alpha"))
-        );
-
-        try (
-                ServerSocket first = createSocket();
-                ServerSocket second = createSocket()
-        ) {
+        try (ServerSocket first = createSocket();
+                ServerSocket second = createSocket()) {
             initialPort = first.getLocalPort();
             updatedPort = second.getLocalPort();
         }
@@ -93,17 +81,10 @@ class SettingsIntegrationTest {
 
         runOnFxThread(() -> {
             mainView = new MainView(
-                    applicationService,
-                    backgroundService,
-                    "1.0.0",
-                    url -> fail("Unexpected external link: " + url)
-            );
+                    applicationService, backgroundService, "1.0.0", url -> fail("Unexpected external link: " + url));
 
             serverPanel = (ServerPanel) mainView.getTop();
-
-            settingsView = (SettingsView) navigation()
-                    .getTabs().get(2).getContent();
-
+            settingsView = (SettingsView) navigation().getTabs().get(2).getContent();
             stage = new Stage();
             stage.setScene(new Scene(mainView, 960, 640));
             stage.show();
@@ -129,12 +110,7 @@ class SettingsIntegrationTest {
                 if (backgroundService != null) {
                     backgroundService.shutdown();
 
-                    assertTrue(
-                            backgroundService.awaitTermination(
-                                    10,
-                                    TimeUnit.SECONDS
-                            )
-                    );
+                    assertTrue(backgroundService.awaitTermination(10, TimeUnit.SECONDS));
                 }
             } finally {
                 if (applicationService != null) {
@@ -148,23 +124,14 @@ class SettingsIntegrationTest {
     void shouldLoadInitialSettings() throws Exception {
         assertEquals(initialPort, savedPort());
 
-        assertDisplayedSettings(
-                initialPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(initialPort, "Settings loaded.");
 
-        assertEquals(
-                ServerState.STOPPED,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.STOPPED, applicationService.getServerState());
 
         assertRestartRequired(false);
 
         runOnFxThread(() -> {
-            assertEquals(
-                    "127.0.0.1",
-                    hostField().getText()
-            );
+            assertEquals("127.0.0.1", hostField().getText());
 
             assertFalse(hostField().isEditable());
             assertTrue(endpointField().getText().isEmpty());
@@ -174,35 +141,22 @@ class SettingsIntegrationTest {
     }
 
     @Test
-    void shouldPersistSettingsAndStartServerOnSavedPort()
-            throws Exception {
-
+    void shouldPersistSettingsAndStartServerOnSavedPort() throws Exception {
         savePort(updatedPort);
 
         assertEquals(updatedPort, savedPort());
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings saved."
-        );
+        assertDisplayedSettings(updatedPort, "Settings saved.");
 
         assertRestartRequired(false);
 
-        try (ApplicationService reopened =
-                     new ApplicationService(configurationDirectory)) {
-
-            assertEquals(
-                    updatedPort,
-                    reopened.getConfiguration().settings().port()
-            );
+        try (ApplicationService reopened = new ApplicationService(configurationDirectory)) {
+            assertEquals(updatedPort, reopened.getConfiguration().settings().port());
         }
 
         reopenSettings();
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(updatedPort, "Settings loaded.");
 
         startServer();
 
@@ -211,20 +165,13 @@ class SettingsIntegrationTest {
     }
 
     @Test
-    void shouldDiscardUnsavedChangesWhenTabIsReopened()
-            throws Exception {
-
+    void shouldDiscardUnsavedChangesWhenTabIsReopened() throws Exception {
         runOnFxThread(() -> {
-            portField().setText(
-                    Integer.toString(updatedPort)
-            );
+            portField().setText(Integer.toString(updatedPort));
 
             assertTrue(settingsView.canSave());
 
-            assertEquals(
-                    "Unsaved changes.",
-                    status().getText()
-            );
+            assertEquals("Unsaved changes.", status().getText());
 
             return null;
         });
@@ -233,19 +180,14 @@ class SettingsIntegrationTest {
 
         reopenSettings();
 
-        assertDisplayedSettings(
-                initialPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(initialPort, "Settings loaded.");
 
         assertEquals(initialPort, savedPort());
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldApplyPortChangesOnlyAfterRestart()
-            throws Exception {
-
+    void shouldApplyPortChangesOnlyAfterRestart() throws Exception {
         startServer();
 
         assertActivePort(initialPort);
@@ -256,10 +198,7 @@ class SettingsIntegrationTest {
         assertActivePort(initialPort);
         assertRestartRequired(true);
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings saved."
-        );
+        assertDisplayedSettings(updatedPort, "Settings saved.");
 
         restartServer(false);
 
@@ -275,16 +214,11 @@ class SettingsIntegrationTest {
 
         reopenSettings();
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(updatedPort, "Settings loaded.");
     }
 
     @Test
-    void shouldClearRestartNoticeWhenPortIsRevertedOrServerIsStopped()
-            throws Exception {
-
+    void shouldClearRestartNoticeWhenPortIsRevertedOrServerIsStopped() throws Exception {
         startServer();
 
         savePort(updatedPort);
@@ -305,15 +239,9 @@ class SettingsIntegrationTest {
 
         stopServer();
 
-        assertEquals(
-                ServerState.STOPPED,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.STOPPED, applicationService.getServerState());
 
-        assertTrue(
-                applicationService.getActiveConfiguration()
-                        .isEmpty()
-        );
+        assertTrue(applicationService.getActiveConfiguration().isEmpty());
 
         assertEquals(updatedPort, savedPort());
         assertRestartRequired(false);
@@ -330,8 +258,8 @@ class SettingsIntegrationTest {
     }
 
     @Test
-    void shouldDeferSettingsLoadingWhileBackgroundServiceIsBusy()
-            throws Exception {
+    void shouldDeferSettingsLoadingWhileBackgroundServiceIsBusy() throws Exception {
+        CompletableFuture<Void> loadingCompleted = new CompletableFuture<>();
 
         runOnFxThread(() -> {
             navigation().getSelectionModel().selectFirst();
@@ -346,50 +274,46 @@ class SettingsIntegrationTest {
             assertTrue(portField().isDisabled());
             assertTrue(saveButton().isDisabled());
 
-            assertEquals(
-                    "Loading settings...",
-                    status().getText()
-            );
+            assertEquals("Loading settings...", status().getText());
 
             assertLoader(true);
 
+            status().textProperty().addListener(new ChangeListener<>() {
+                @Override
+                public void changed(
+                        ObservableValue<? extends String> observable, String oldValue, String newValue) {
+                    if (!"Loading settings...".equals(newValue)) {
+                        observable.removeListener(this);
+                        loadingCompleted.complete(null);
+                    }
+                }
+            });
+
             return null;
         });
+
+        loadingCompleted.get(10, TimeUnit.SECONDS);
 
         awaitIdle();
 
         assertActivePort(initialPort);
 
-        assertDisplayedSettings(
-                initialPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(initialPort, "Settings loaded.");
 
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldRecoverAfterConfigurationLoadingFailure()
-            throws Exception {
-
-        Path settingsFile = configurationDirectory.resolve(
-                "settings.json"
-        );
-
+    void shouldRecoverAfterConfigurationLoadingFailure() throws Exception {
+        Path settingsFile = configurationDirectory.resolve("settings.json");
         String originalContent = Files.readString(settingsFile);
 
         try {
-            Files.writeString(
-                    settingsFile,
-                    "{invalid json"
-            );
+            Files.writeString(settingsFile, "{invalid json");
 
             reopenSettings();
 
-            assertOperationError(
-                    "Failed to load settings",
-                    false
-            );
+            assertOperationError("Failed to load settings", false);
 
             runOnFxThread(() -> {
                 assertTrue(portField().isDisabled());
@@ -398,52 +322,32 @@ class SettingsIntegrationTest {
                 return null;
             });
         } finally {
-            Files.writeString(
-                    settingsFile,
-                    originalContent
-            );
+            Files.writeString(settingsFile, originalContent);
         }
 
         reopenSettings();
 
         assertEquals(initialPort, savedPort());
 
-        assertDisplayedSettings(
-                initialPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(initialPort, "Settings loaded.");
 
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldAllowRetryAfterSettingsSavingFailure()
-            throws Exception {
-
-        Path settingsFile = configurationDirectory.resolve(
-                "settings.json"
-        );
-
+    void shouldAllowRetryAfterSettingsSavingFailure() throws Exception {
+        Path settingsFile = configurationDirectory.resolve("settings.json");
         String originalContent = Files.readString(settingsFile);
 
         try {
-            Files.writeString(
-                    settingsFile,
-                    "{invalid json"
-            );
+            Files.writeString(settingsFile, "{invalid json");
 
             savePort(updatedPort);
 
-            assertOperationError(
-                    "Failed to save settings",
-                    true
-            );
+            assertOperationError("Failed to save settings", true);
 
             runOnFxThread(() -> {
-                assertEquals(
-                        Integer.toString(updatedPort),
-                        portField().getText()
-                );
+                assertEquals(Integer.toString(updatedPort), portField().getText());
 
                 assertFalse(portField().isDisabled());
                 assertFalse(saveButton().isDisabled());
@@ -451,10 +355,7 @@ class SettingsIntegrationTest {
                 return null;
             });
         } finally {
-            Files.writeString(
-                    settingsFile,
-                    originalContent
-            );
+            Files.writeString(settingsFile, originalContent);
         }
 
         assertEquals(initialPort, savedPort());
@@ -463,68 +364,41 @@ class SettingsIntegrationTest {
 
         assertEquals(updatedPort, savedPort());
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings saved."
-        );
+        assertDisplayedSettings(updatedPort, "Settings saved.");
 
         assertRestartRequired(false);
     }
 
     @Test
-    void shouldRecoverWhenSettingsAreSavedButConfigurationReloadFails()
-            throws Exception {
-
+    void shouldRecoverWhenSettingsAreSavedButConfigurationReloadFails() throws Exception {
         startServer();
 
-        Path policyFile = configurationDirectory.resolve(
-                "policy.json"
-        );
-
+        Path policyFile = configurationDirectory.resolve("policy.json");
         String originalContent = Files.readString(policyFile);
 
         try {
-            Files.writeString(
-                    policyFile,
-                    "{invalid json"
-            );
+            Files.writeString(policyFile, "{invalid json");
 
             savePort(updatedPort);
 
-            assertOperationError(
-                    "The settings were saved, but the configuration "
-                            + "could not be reloaded.",
-                    false
-            );
+            assertOperationError("The settings were saved, but the configuration " + "could not be reloaded.", false);
 
             ApplicationSettingsStore settingsStore =
-                    new ApplicationSettingsStore(
-                            configurationDirectory.resolve("settings.json")
-                    );
+                    new ApplicationSettingsStore(configurationDirectory.resolve("settings.json"));
 
-            assertEquals(
-                    updatedPort,
-                    settingsStore.load().port()
-            );
+            assertEquals(updatedPort, settingsStore.load().port());
 
             assertActivePort(initialPort);
 
             runOnFxThread(() -> {
                 assertTrue(portField().isDisabled());
                 assertTrue(saveButton().isDisabled());
-
-                assertTrue(
-                        serverPanel.lookup(".restart-notice")
-                                .isVisible()
-                );
+                assertTrue(serverPanel.lookup(".restart-notice").isVisible());
 
                 return null;
             });
         } finally {
-            Files.writeString(
-                    policyFile,
-                    originalContent
-            );
+            Files.writeString(policyFile, originalContent);
         }
 
         reopenSettings();
@@ -533,10 +407,7 @@ class SettingsIntegrationTest {
         assertActivePort(initialPort);
         assertRestartRequired(true);
 
-        assertDisplayedSettings(
-                updatedPort,
-                "Settings loaded."
-        );
+        assertDisplayedSettings(updatedPort, "Settings loaded.");
 
         savePort(initialPort);
 
@@ -544,19 +415,12 @@ class SettingsIntegrationTest {
     }
 
     @Test
-    void shouldPreserveRestartNoticeForOtherConfigurationChanges()
-            throws Exception {
-
+    void shouldPreserveRestartNoticeForOtherConfigurationChanges() throws Exception {
         startServer();
 
-        Path betaRoot = Files.createDirectory(
-                projectRoot.resolve("beta")
-        );
+        Path betaRoot = Files.createDirectory(projectRoot.resolve("beta"));
 
-        applicationService.addProject(
-                "beta",
-                betaRoot
-        );
+        applicationService.addProject("beta", betaRoot);
 
         reopenSettings();
 
@@ -571,15 +435,9 @@ class SettingsIntegrationTest {
         assertTrue(
                 applicationService.getConfiguration()
                         .projects().projects()
-                        .containsKey("beta")
-        );
+                        .containsKey("beta"));
 
-        applicationService.addRule(
-                PolicyScope.GLOBAL,
-                null,
-                RuleType.FILE_NAME,
-                ".env"
-        );
+        applicationService.addRule(PolicyScope.GLOBAL, null, RuleType.FILE_NAME, ".env");
 
         applicationService.removeProject("beta");
 
@@ -596,15 +454,9 @@ class SettingsIntegrationTest {
         assertTrue(
                 applicationService.getConfiguration()
                         .policy().global().fileNames()
-                        .contains(".env")
-        );
+                        .contains(".env"));
 
-        applicationService.removeRule(
-                PolicyScope.GLOBAL,
-                null,
-                RuleType.FILE_NAME,
-                ".env"
-        );
+        applicationService.removeRule(PolicyScope.GLOBAL, null, RuleType.FILE_NAME, ".env");
 
         reopenSettings();
 
@@ -612,11 +464,7 @@ class SettingsIntegrationTest {
         assertEquals(initialPort, savedPort());
         assertActivePort(initialPort);
 
-        assertEquals(
-                applicationService.getActiveConfiguration()
-                        .orElseThrow(),
-                applicationService.getConfiguration()
-        );
+        assertEquals(applicationService.getActiveConfiguration().orElseThrow(), applicationService.getConfiguration());
     }
 
     private void openSettings() throws Exception {
@@ -651,10 +499,7 @@ class SettingsIntegrationTest {
             assertTrue(portField().isDisabled());
             assertTrue(saveButton().isDisabled());
 
-            assertEquals(
-                    "Saving settings...",
-                    status().getText()
-            );
+            assertEquals("Saving settings...", status().getText());
 
             assertLoader(true);
 
@@ -673,10 +518,7 @@ class SettingsIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
     }
 
     private void stopServer() throws Exception {
@@ -688,17 +530,11 @@ class SettingsIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.STOPPED,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.STOPPED, applicationService.getServerState());
     }
 
-    private void restartServer(boolean confirmed)
-            throws Exception {
-
-        CompletableFuture<Void> result =
-                new CompletableFuture<>();
+    private void restartServer(boolean confirmed) throws Exception {
+        CompletableFuture<Void> result = new CompletableFuture<>();
 
         runOnFxThread(() -> {
             Button trigger = serverButton("restart-button");
@@ -712,37 +548,25 @@ class SettingsIntegrationTest {
                     pane = Window.getWindows()
                             .stream()
                             .filter(Window::isShowing)
-                            .filter(window ->
-                                    window.getScene() != null
-                            )
-                            .map(window ->
-                                    window.getScene().getRoot()
-                            )
+                            .filter(window -> window.getScene() != null)
+                            .map(window -> window.getScene().getRoot())
                             .filter(DialogPane.class::isInstance)
                             .map(DialogPane.class::cast)
                             .findFirst()
                             .orElseThrow();
 
-                    dialogButton(
-                            pane,
-                            confirmed ? "Restart" : "Cancel"
-                    ).fire();
+                    dialogButton(pane, confirmed ? "Restart" : "Cancel").fire();
 
                     result.complete(null);
-
                 } catch (Throwable failure) {
                     result.completeExceptionally(failure);
-
                 } finally {
                     if (pane != null
                             && pane.getScene() != null
                             && pane.getScene()
                             .getWindow()
                             .isShowing()) {
-
-                        Button cancel = (Button) pane.lookupButton(
-                                ButtonType.CANCEL
-                        );
+                        Button cancel = (Button) pane.lookupButton(ButtonType.CANCEL);
 
                         if (cancel != null) {
                             cancel.fire();
@@ -760,20 +584,14 @@ class SettingsIntegrationTest {
 
         awaitIdle();
 
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
     }
 
     private void awaitIdle() throws Exception {
-        CompletableFuture<Void> idle =
-                new CompletableFuture<>();
+        CompletableFuture<Void> idle = new CompletableFuture<>();
 
         runOnFxThread(() -> {
-            Platform.runLater(
-                    () -> completeWhenIdle(idle)
-            );
+            Platform.runLater(() -> completeWhenIdle(idle));
 
             return null;
         });
@@ -781,91 +599,52 @@ class SettingsIntegrationTest {
         idle.get(10, TimeUnit.SECONDS);
     }
 
-    private void completeWhenIdle(
-            CompletableFuture<Void> idle
-    ) {
+    private void completeWhenIdle(CompletableFuture<Void> idle) {
         if (!backgroundService.isBusy()) {
             idle.complete(null);
             return;
         }
 
-        backgroundService.busyProperty().addListener(
-                new ChangeListener<>() {
+        backgroundService.busyProperty().addListener(new ChangeListener<>() {
+            @Override
+            public void changed(
+                    ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
+                if (!newValue) {
+                    observable.removeListener(this);
 
-                    @Override
-                    public void changed(
-                            ObservableValue<? extends Boolean> observable,
-                            Boolean oldValue,
-                            Boolean newValue
-                    ) {
-                        if (!newValue) {
-                            observable.removeListener(this);
-
-                            Platform.runLater(
-                                    () -> completeWhenIdle(idle)
-                            );
-                        }
-                    }
+                    Platform.runLater(() -> completeWhenIdle(idle));
                 }
-        );
+            }
+        });
     }
 
     private int savedPort() throws Exception {
-        return applicationService.getConfiguration()
-                .settings().port();
+        return applicationService.getConfiguration().settings().port();
     }
 
-    private void assertActivePort(int expected)
-            throws Exception {
-
-        assertEquals(
-                ServerState.RUNNING,
-                applicationService.getServerState()
-        );
-
-        assertEquals(
-                expected,
-                applicationService.getLocalPort()
-        );
+    private void assertActivePort(int expected) throws Exception {
+        assertEquals(ServerState.RUNNING, applicationService.getServerState());
+        assertEquals(expected, applicationService.getLocalPort());
 
         assertEquals(
                 expected,
                 applicationService.getActiveConfiguration()
                         .orElseThrow()
-                        .settings().port()
-        );
+                        .settings().port());
 
         runOnFxThread(() -> {
-            assertEquals(
-                    "http://127.0.0.1:" + expected + "/mcp",
-                    endpointField().getText()
-            );
+            assertEquals("http://127.0.0.1:" + expected + "/mcp", endpointField().getText());
 
             return null;
         });
     }
 
-    private void assertDisplayedSettings(
-            int expectedPort,
-            String expectedStatus
-    ) throws Exception {
-
+    private void assertDisplayedSettings(int expectedPort, String expectedStatus) throws Exception {
         runOnFxThread(() -> {
-            assertEquals(
-                    Integer.toString(expectedPort),
-                    portField().getText()
-            );
+            assertEquals(Integer.toString(expectedPort), portField().getText());
+            assertEquals(expectedStatus, status().getText());
 
-            assertEquals(
-                    expectedStatus,
-                    status().getText()
-            );
-
-            assertFalse(
-                    status().getStyleClass()
-                            .contains("settings-error")
-            );
-
+            assertFalse(status().getStyleClass().contains("settings-error"));
             assertFalse(portField().isDisabled());
             assertTrue(saveButton().isDisabled());
             assertFalse(settingsView.canSave());
@@ -879,26 +658,12 @@ class SettingsIntegrationTest {
         });
     }
 
-    private void assertOperationError(
-            String expected,
-            boolean canSave
-    ) throws Exception {
-
+    private void assertOperationError(String expected, boolean canSave) throws Exception {
         runOnFxThread(() -> {
-            assertTrue(
-                    status().getText().contains(expected),
-                    status().getText()
-            );
+            assertTrue(status().getText().contains(expected), status().getText());
+            assertTrue(status().getStyleClass().contains("settings-error"));
 
-            assertTrue(
-                    status().getStyleClass()
-                            .contains("settings-error")
-            );
-
-            assertEquals(
-                    canSave,
-                    settingsView.canSave()
-            );
+            assertEquals(canSave, settingsView.canSave());
 
             assertLoader(false);
 
@@ -906,13 +671,8 @@ class SettingsIntegrationTest {
         });
     }
 
-    private void assertRestartRequired(boolean expected)
-            throws Exception {
-
-        assertEquals(
-                expected,
-                applicationService.isRestartRequired()
-        );
+    private void assertRestartRequired(boolean expected) throws Exception {
+        assertEquals(expected, applicationService.isRestartRequired());
 
         runOnFxThread(() -> {
             var notice = serverPanel.lookup(".restart-notice");
@@ -924,8 +684,7 @@ class SettingsIntegrationTest {
                     expected,
                     serverButton("restart-button")
                             .getStyleClass()
-                            .contains("restart-required")
-            );
+                            .contains("restart-required"));
 
             return null;
         });
@@ -942,65 +701,44 @@ class SettingsIntegrationTest {
     }
 
     private Parent content() {
-        ScrollPane scrollPane = (ScrollPane) settingsView.lookup(
-                ".settings-scroll-pane"
-        );
+        ScrollPane scrollPane = (ScrollPane) settingsView.lookup(".settings-scroll-pane");
 
         return (Parent) scrollPane.getContent();
     }
 
     private TextField hostField() {
-        return (TextField) content().lookup(
-                ".settings-host-field"
-        );
+        return (TextField) content().lookup(".settings-host-field");
     }
 
     private TextField portField() {
-        return (TextField) content().lookup(
-                ".settings-port-field"
-        );
+        return (TextField) content().lookup(".settings-port-field");
     }
 
     private Button saveButton() {
-        return (Button) content().lookup(
-                ".settings-save-button"
-        );
+        return (Button) content().lookup(".settings-save-button");
     }
 
     private Label validation() {
-        return (Label) content().lookup(
-                ".settings-validation"
-        );
+        return (Label) content().lookup(".settings-validation");
     }
 
     private Label status() {
-        return (Label) settingsView.lookup(
-                ".settings-status"
-        );
+        return (Label) settingsView.lookup(".settings-status");
     }
 
     private ProgressIndicator loader() {
-        return (ProgressIndicator) settingsView.lookup(
-                ".settings-status-loader"
-        );
+        return (ProgressIndicator) settingsView.lookup(".settings-status-loader");
     }
 
     private TextField endpointField() {
-        return (TextField) serverPanel.lookup(
-                ".endpoint-field"
-        );
+        return (TextField) serverPanel.lookup(".endpoint-field");
     }
 
     private Button serverButton(String styleClass) {
-        return (Button) serverPanel.lookup(
-                "." + styleClass
-        );
+        return (Button) serverPanel.lookup("." + styleClass);
     }
 
-    private static Button dialogButton(
-            DialogPane pane,
-            String text
-    ) {
+    private static Button dialogButton(DialogPane pane, String text) {
         ButtonType type = pane.getButtonTypes()
                 .stream()
                 .filter(button -> text.equals(button.getText()))
@@ -1010,13 +748,7 @@ class SettingsIntegrationTest {
         return (Button) pane.lookupButton(type);
     }
 
-    private static ServerSocket createSocket()
-            throws Exception {
-
-        return new ServerSocket(
-                0,
-                1,
-                InetAddress.getByName("127.0.0.1")
-        );
+    private static ServerSocket createSocket() throws Exception {
+        return new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
     }
 }

@@ -1,13 +1,16 @@
 package io.github.w0nderfu11.projectcontext.core.security;
 
-import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathResolver;
-import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathViolationException;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
+import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathResolver;
+import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathViolationException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -15,15 +18,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProjectAccessPolicyTest {
-
     @TempDir
     Path tempDir;
 
@@ -34,66 +32,32 @@ class ProjectAccessPolicyTest {
         ProjectAccessPolicy policy = new ProjectAccessPolicy(
                 registry,
                 new PolicyConfiguration(
-                        new PolicyRules(
-                                List.of("Key"),
-                                List.of(".log"),
-                                List.of(),
-                                List.of()
-                        ),
-                        Map.of(
-                                "first",
-                                new PolicyRules(
-                                        List.of(),
-                                        List.of(),
-                                        List.of("cfg/token"),
-                                        List.of("private")
-                                )
-                        )
-                )
-        );
+                        new PolicyRules(List.of("Key"), List.of(".log"), List.of(), List.of()),
+                        Map.of("first",
+                                new PolicyRules(List.of(), List.of(), List.of("cfg/token"), List.of("private")))));
 
         for (String name : List.of("nested/KEY", "app.LOG", "cfg/token")) {
             Path path = root.resolve(name);
 
-            assertTrue(
-                    policy.isExcludedFromDiagnostics("first", path, false)
-            );
-            assertFalse(
-                    policy.isExcludedFromDiagnostics("first", path, true)
-            );
+            assertTrue(policy.isExcludedFromDiagnostics("first", path, false));
+            assertFalse(policy.isExcludedFromDiagnostics("first", path, true));
             assertTrue(policy.isExcludedFromDiagnostics("first", path));
         }
 
         Path directory = root.resolve("PRIVATE");
 
-        assertTrue(
-                policy.isExcludedFromDiagnostics("first", directory, true)
-        );
-        assertFalse(
-                policy.isExcludedFromDiagnostics("first", directory, false)
-        );
+        assertTrue(policy.isExcludedFromDiagnostics("first", directory, true));
+        assertFalse(policy.isExcludedFromDiagnostics("first", directory, false));
         assertTrue(policy.isExcludedFromDiagnostics("first", directory));
 
         for (boolean isDirectory : List.of(true, false)) {
-            assertTrue(
-                    policy.isExcludedFromDiagnostics(
-                            "first",
-                            directory.resolve("child"),
-                            isDirectory
-                    )
-            );
-            assertFalse(
-                    policy.isExcludedFromDiagnostics("first", root, isDirectory)
-            );
+            assertTrue(policy.isExcludedFromDiagnostics("first", directory.resolve("child"), isDirectory));
+            assertFalse(policy.isExcludedFromDiagnostics("first", root, isDirectory));
         }
 
-        assertTrue(
-                policy.isExcludedFromDiagnostics("first", directory.resolve("child"))
-        );
+        assertTrue(policy.isExcludedFromDiagnostics("first", directory.resolve("child")));
         assertFalse(policy.isExcludedFromDiagnostics("first", root));
-        assertFalse(
-                policy.isExcludedFromDiagnostics("first", root.resolve("public"))
-        );
+        assertFalse(policy.isExcludedFromDiagnostics("first", root.resolve("public")));
     }
 
     @Test
@@ -102,18 +66,9 @@ class ProjectAccessPolicyTest {
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         Path path = Path.of("relative");
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, true)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, false)
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, true));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, false));
     }
 
     @Test
@@ -123,18 +78,9 @@ class ProjectAccessPolicyTest {
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         Path path = root.resolve("a/../b");
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, true)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, false)
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, true));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, false));
     }
 
     @Test
@@ -144,18 +90,50 @@ class ProjectAccessPolicyTest {
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         Path path = root.getParent();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, true)
-        );
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("first", path, false)
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, true));
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", path, false));
+    }
+
+    @Test
+    void shouldRejectDifferentRootSpellingInDiagnosticsWithoutReadingEntry() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
+        Path root = registry.getRoot("first");
+        Path sibling = root.resolveSibling("First");
+
+        for (Path entry : List.of(sibling, sibling.resolve("missing.txt"))) {
+            assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", entry));
+            assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", entry, true));
+            assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("first", entry, false));
+        }
+
+        assertFalse(policy.isExcludedFromDiagnostics("first", root));
+        assertFalse(policy.isExcludedFromDiagnostics("first", root, true));
+    }
+
+    @Test
+    void shouldRejectCaseDistinctSiblingBeforeMatchingRules() throws IOException {
+        ProjectRegistry registry = createRegistry();
+        Path root = registry.getRoot("first");
+        Path sibling = root.resolveSibling("First");
+
+        assumeTrue(Files.notExists(sibling), "Case-sensitive directory required");
+
+        Files.createDirectory(sibling);
+
+        PolicyRules rules = new PolicyRules(List.of("MARKER.TXT"), List.of(), List.of(), List.of());
+        ProjectAccessPolicy policy = globalPolicy(registry, rules);
+        Path inside = createFile(root, "marker.txt");
+        Path outside = createFile(sibling, "marker.txt");
+
+        assertFalse(policy.isExcluded("first", root));
+        assertTrue(policy.isExcluded("first", inside));
+
+        for (Path entry : List.of(sibling, outside)) {
+            assertThrows(IllegalArgumentException.class, () -> policy.checkAccess("first", entry));
+            assertThrows(IllegalArgumentException.class, () -> policy.isExcluded("first", entry));
+        }
     }
 
     @Test
@@ -163,10 +141,7 @@ class ProjectAccessPolicyTest {
         ProjectRegistry registry = createRegistry();
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        assertThrows(
-                NullPointerException.class,
-                () -> policy.isExcludedFromDiagnostics("first", null)
-        );
+        assertThrows(NullPointerException.class, () -> policy.isExcludedFromDiagnostics("first", null));
     }
 
     @Test
@@ -175,63 +150,33 @@ class ProjectAccessPolicyTest {
         Path root = registry.getRoot("first");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcludedFromDiagnostics("unknown", root)
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcludedFromDiagnostics("unknown", root));
     }
 
     @Test
     void shouldMatchCompleteFileNamesAtAnyDepth() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
-
-        PolicyRules rules = new PolicyRules(
-                List.of(".env", "README"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
+        PolicyRules rules = new PolicyRules(List.of(".env", "README"), List.of(), List.of(), List.of());
         ProjectAccessPolicy policy = globalPolicy(registry, rules);
 
-        assertTrue(
-                policy.isExcluded("first", createFile(firstProject, "nested/.ENV"))
-        );
-        assertTrue(
-                policy.isExcluded("first", createFile(firstProject, "src/doc/readme"))
-        );
-        assertFalse(
-                policy.isExcluded("first", createFile(firstProject, "docker.env"))
-        );
-        assertFalse(
-                policy.isExcluded("first", createFile(firstProject, "readme.md"))
-        );
+        assertTrue(policy.isExcluded("first", createFile(firstProject, "nested/.ENV")));
+        assertTrue(policy.isExcluded("first", createFile(firstProject, "src/doc/readme")));
+        assertFalse(policy.isExcluded("first", createFile(firstProject, "docker.env")));
+        assertFalse(policy.isExcluded("first", createFile(firstProject, "readme.md")));
     }
 
     @Test
     void shouldDistinguishCompleteNamesFromFinalExtensions() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
-
         Path docker = createFile(firstProject, "docker.env");
         Path production = createFile(firstProject, "production.ENV");
         Path dotFile = createFile(firstProject, ".env");
         Path archive = createFile(firstProject, "archive.tar.GZ");
-
-        PolicyRules nameRules = new PolicyRules(
-                List.of("docker.env"),
-                List.of(".tar"),
-                List.of(),
-                List.of()
-        );
+        PolicyRules nameRules = new PolicyRules(List.of("docker.env"), List.of(".tar"), List.of(), List.of());
         ProjectAccessPolicy names = globalPolicy(registry, nameRules);
-
-        PolicyRules extensionRules = new PolicyRules(
-                List.of(),
-                List.of(".env", ".gz"),
-                List.of(),
-                List.of()
-        );
+        PolicyRules extensionRules = new PolicyRules(List.of(), List.of(".env", ".gz"), List.of(), List.of());
         ProjectAccessPolicy extensions = globalPolicy(registry, extensionRules);
 
         assertTrue(names.isExcluded("first", docker));
@@ -242,16 +187,13 @@ class ProjectAccessPolicyTest {
         assertTrue(extensions.isExcluded("first", production));
         assertTrue(extensions.isExcluded("first", archive));
         assertFalse(extensions.isExcluded("first", dotFile));
-        assertFalse(
-                extensions.isExcluded("first", createFile(firstProject, "README"))
-        );
+        assertFalse(extensions.isExcluded("first", createFile(firstProject, "README")));
     }
 
     @Test
     void shouldApplyGlobalAndProjectPathsRelativeToTheirRoots() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
-
         ProjectAccessPolicy policy = getAccessPolicy(registry);
 
         for (String name : registry.getProjectNames()) {
@@ -264,10 +206,7 @@ class ProjectAccessPolicyTest {
         }
 
         Path firstPrivate = createFile(firstProject, "PRIVATE/nested/key");
-        Path secondPrivate = createFile(
-                registry.getRoot("second"),
-                "private/nested/key"
-        );
+        Path secondPrivate = createFile(registry.getRoot("second"), "private/nested/key");
         Path backup = createFile(firstProject, "private-backup/key");
 
         assertTrue(policy.isExcluded("first", firstPrivate));
@@ -275,36 +214,21 @@ class ProjectAccessPolicyTest {
         assertFalse(policy.isExcluded("first", backup));
 
         ProjectPathResolver resolver = new ProjectPathResolver(registry);
-        Path validated = resolver.resolve(
-                "first",
-                firstPrivate.getParent().resolve("./key")
-        );
+        Path validated = resolver.resolve("first", firstPrivate.getParent().resolve("./key"));
 
-        ProjectAccessDeniedException exception = assertThrows(
-                ProjectAccessDeniedException.class,
-                () -> policy.checkAccess("first", validated)
-        );
-        assertEquals(
-                "Access denied by PROJECT DIRECTORY_PATH rule: private",
-                exception.getMessage()
-        );
+        ProjectAccessDeniedException exception = assertThrows(ProjectAccessDeniedException.class,
+                () -> policy.checkAccess("first", validated));
+        assertEquals("Access denied by PROJECT DIRECTORY_PATH rule: private", exception.getMessage());
     }
 
     @Test
-    void shouldDistinguishFilesAndDirectoriesWithIdenticalRuleNames()
-            throws IOException {
-
+    void shouldDistinguishFilesAndDirectoriesWithIdenticalRuleNames() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
 
         PolicyRules rules = new PolicyRules(
-                List.of("build"),
-                List.of(".json"),
-                List.of("data.v1"),
-                List.of("private.v1/", "plain")
-        );
+                List.of("build"), List.of(".json"), List.of("data.v1"), List.of("private.v1/", "plain"));
         ProjectAccessPolicy policy = globalPolicy(registry, rules);
-
         Path build = Files.createDirectory(firstProject.resolve("build"));
         Path json = Files.createDirectory(firstProject.resolve("dir.json"));
         Path data = Files.createDirectory(firstProject.resolve("data.v1"));
@@ -312,56 +236,32 @@ class ProjectAccessPolicyTest {
         assertFalse(policy.isExcluded("first", build));
         assertFalse(policy.isExcluded("first", json));
         assertFalse(policy.isExcluded("first", data));
-        assertFalse(
-                policy.isExcluded("first", createFile(firstProject, "data.v1/file"))
-        );
-        assertFalse(
-                policy.isExcluded("first", createFile(firstProject, "plain"))
-        );
+        assertFalse(policy.isExcluded("first", createFile(firstProject, "data.v1/file")));
+        assertFalse(policy.isExcluded("first", createFile(firstProject, "plain")));
 
         Path nested = createFile(firstProject, "private.v1/deep/file");
+
         assertTrue(policy.isExcluded("first", firstProject.resolve("private.v1")));
         assertTrue(policy.isExcluded("first", nested.getParent()));
         assertTrue(policy.isExcluded("first", nested));
     }
 
     @Test
-    void shouldReportGlobalScopeThenClosestDirectoryThenMostSpecificFileRule()
-            throws IOException {
-
+    void shouldReportGlobalScopeThenClosestDirectoryThenMostSpecificFileRule() throws IOException {
         ProjectRegistry registry = createRegistry();
-
         ProjectAccessPolicy policy = getProjectAccessPolicy(registry);
-
         Path root = registry.getRoot("first");
 
-        assertDenial(
-                policy,
-                createFile(root, "internal/keys/key.log"),
-                "GLOBAL DIRECTORY_PATH rule: internal/keys"
-        );
-        assertDenial(
-                policy,
-                createFile(root, "public/key.log"),
-                "GLOBAL FILE_PATH rule: public/key.log"
-        );
-        assertDenial(
-                policy,
-                createFile(root, "other/key.log"),
-                "GLOBAL FILE_NAME rule: Key.log"
-        );
-        assertDenial(
-                policy,
-                createFile(root, "other/debug.log"),
-                "GLOBAL EXTENSION rule: .LOG"
-        );
+        assertDenial(policy, createFile(root, "internal/keys/key.log"), "GLOBAL DIRECTORY_PATH rule: internal/keys");
+        assertDenial(policy, createFile(root, "public/key.log"), "GLOBAL FILE_PATH rule: public/key.log");
+        assertDenial(policy, createFile(root, "other/key.log"), "GLOBAL FILE_NAME rule: Key.log");
+        assertDenial(policy, createFile(root, "other/debug.log"), "GLOBAL EXTENSION rule: .LOG");
     }
 
     @Test
     void shouldAllowRootAndFilesWithoutAutomaticExclusions() throws IOException {
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
-
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         Path file = createFile(firstProject, ".git/.env");
 
@@ -374,10 +274,8 @@ class ProjectAccessPolicyTest {
         ProjectRegistry registry = createRegistry();
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> policy.isExcluded("first", null)
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> policy.isExcluded("first", null));
 
         assertEquals("validatedPath must not be null", exception.getMessage());
     }
@@ -387,11 +285,7 @@ class ProjectAccessPolicyTest {
         ProjectRegistry registry = createRegistry();
         Path root = registry.getRoot("first");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
-
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> policy.isExcluded(null, root)
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class, () -> policy.isExcluded(null, root));
 
         assertEquals("project name must not be null", exception.getMessage());
     }
@@ -402,10 +296,8 @@ class ProjectAccessPolicyTest {
         Path root = registry.getRoot("first");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcluded("FIRST", root)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> policy.isExcluded("FIRST", root));
 
         assertEquals("project is not registered: FIRST", exception.getMessage());
     }
@@ -415,10 +307,7 @@ class ProjectAccessPolicyTest {
         ProjectRegistry registry = createRegistry();
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcluded("first", Path.of("file"))
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcluded("first", Path.of("file")));
     }
 
     @Test
@@ -427,10 +316,7 @@ class ProjectAccessPolicyTest {
         Path root = registry.getRoot("first");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcluded("first", root.resolve("x/../y"))
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcluded("first", root.resolve("x/../y")));
     }
 
     @Test
@@ -438,46 +324,27 @@ class ProjectAccessPolicyTest {
         ProjectRegistry registry = createRegistry();
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> policy.isExcluded("first", registry.getRoot("second"))
-        );
+        assertThrows(IllegalArgumentException.class, () -> policy.isExcluded("first", registry.getRoot("second")));
     }
 
     @Test
     void shouldRejectRulesForUnregisteredProject() throws IOException {
         ProjectRegistry registry = createRegistry();
         PolicyConfiguration configuration = new PolicyConfiguration(
-                PolicyRules.empty(),
-                Map.of("missing", PolicyRules.empty())
-        );
+                PolicyRules.empty(), Map.of("missing", PolicyRules.empty()));
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new ProjectAccessPolicy(registry, configuration)
-        );
+        assertThrows(IllegalArgumentException.class, () -> new ProjectAccessPolicy(registry, configuration));
     }
 
     @Test
     void shouldPropagateFailureToDetermineEntryType() throws IOException {
         ProjectRegistry registry = createRegistry();
-
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of("directory")
-        );
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of(), List.of("directory"));
         ProjectAccessPolicy policy = globalPolicy(registry, rules);
-        Path removed = Files.createDirectory(
-                registry.getRoot("first").resolve("directory")
-        );
+        Path removed = Files.createDirectory(registry.getRoot("first").resolve("directory"));
         Files.delete(removed);
 
-        assertThrows(
-                NoSuchFileException.class,
-                () -> policy.checkAccess("first", removed)
-        );
+        assertThrows(NoSuchFileException.class, () -> policy.checkAccess("first", removed));
     }
 
     @Test
@@ -498,11 +365,8 @@ class ProjectAccessPolicyTest {
     }
 
     @Test
-    void shouldRejectRootReplacedByRegularFileEvenWithEmptyRules()
-            throws IOException {
-
+    void shouldRejectRootReplacedByRegularFileEvenWithEmptyRules() throws IOException {
         ProjectRegistry registry = createRegistry();
-
         Path root = registry.getRoot("first");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         policy.checkAccess("first", root);
@@ -510,61 +374,35 @@ class ProjectAccessPolicyTest {
         Files.delete(root);
         Files.createFile(root);
 
-        assertThrows(
-                ProjectPathViolationException.class,
-                () -> policy.checkAccess("first", root)
-        );
+        assertThrows(ProjectPathViolationException.class, () -> policy.checkAccess("first", root));
     }
 
     @Test
     void shouldMatchLiteralLinuxFileNames() throws IOException {
-        assumeTrue(
-                "Linux".equals(System.getProperty("os.name")),
-                "Linux file names required"
-        );
+        assumeTrue("Linux".equals(System.getProperty("os.name")), "Linux file names required");
         ProjectRegistry registry = createRegistry();
         Path project = registry.getRoot("first");
 
         for (String name : List.of(
-                "report?.txt",
-                "backup:2026.txt",
-                "notes|final.txt",
-                "read\\me",
-                "report.",
-                "report "
-        )) {
+                "report?.txt", "backup:2026.txt", "notes|final.txt", "read\\me", "report.", "report ")) {
             PolicyRules rules = new PolicyRules(
-                    List.of(name.toUpperCase(Locale.ROOT)),
-                    List.of(),
-                    List.of(),
-                    List.of()
-            );
+                    List.of(name.toUpperCase(Locale.ROOT)), List.of(), List.of(), List.of());
             ProjectAccessPolicy policy = globalPolicy(registry, rules);
 
-            assertTrue(
-                    policy.isExcluded("first", createFile(project, "nested/" + name))
-            );
+            assertTrue(policy.isExcluded("first", createFile(project, "nested/" + name)));
         }
     }
 
     @Test
     void shouldKeepBackslashDistinctFromDirectorySeparator() throws IOException {
-        assumeTrue(
-                "Linux".equals(System.getProperty("os.name")),
-                "Linux file names required"
-        );
+        assumeTrue("Linux".equals(System.getProperty("os.name")), "Linux file names required");
 
         ProjectRegistry registry = createRegistry();
         Path firstProject = registry.getRoot("first");
 
         PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("config\\Secret"),
-                List.of("backup\\private")
-        );
+                List.of(), List.of(), List.of("config\\Secret"), List.of("backup\\private"));
         ProjectAccessPolicy policy = globalPolicy(registry, rules);
-
         Path literalFile = createFile(firstProject, "CONFIG\\secret");
         Path literalDirectoryChild = createFile(firstProject, "backup\\PRIVATE/key");
         Path nestedFile = createFile(firstProject, "config/secret");
@@ -576,15 +414,9 @@ class ProjectAccessPolicyTest {
         assertFalse(policy.isExcluded("first", nestedDirectoryChild));
     }
 
-    private void assertDenial(
-            ProjectAccessPolicy policy,
-            Path file,
-            String rule
-    ) {
-        ProjectAccessDeniedException exception = assertThrows(
-                ProjectAccessDeniedException.class,
-                () -> policy.checkAccess("first", file)
-        );
+    private void assertDenial(ProjectAccessPolicy policy, Path file, String rule) {
+        ProjectAccessDeniedException exception = assertThrows(ProjectAccessDeniedException.class,
+                () -> policy.checkAccess("first", file));
 
         assertEquals("Access denied by " + rule, exception.getMessage());
     }
@@ -600,97 +432,48 @@ class ProjectAccessPolicyTest {
         Path first = Files.createDirectory(root.resolve("first"));
         Path second = Files.createDirectory(root.resolve("second"));
 
-        return new ProjectRegistry(
-                Map.of(
-                        "first", first,
-                        "second", second
-                )
-        );
+        return new ProjectRegistry(Map.of("first", first, "second", second));
     }
 
-    private void assertReplacedFileRejected(
-            ProjectRegistry registry,
-            Path target
-    ) throws IOException {
-
+    private void assertReplacedFileRejected(ProjectRegistry registry, Path target) throws IOException {
         Path file = createFile(registry.getRoot("first"), "entry");
         ProjectAccessPolicy policy = globalPolicy(registry, PolicyRules.empty());
         ProjectPathResolver resolver = new ProjectPathResolver(registry);
         Path validated = resolver.resolve("first", file);
+
         assertFalse(policy.isExcluded("first", validated));
 
         Files.delete(file);
         try {
             Files.createSymbolicLink(file, target);
-        } catch (
-                UnsupportedOperationException
-                        | IOException
-                        | SecurityException exception
-        ) {
-            assumeTrue(
-                    false,
-                    "Symbolic links are not available: "
-                            + exception.getClass().getSimpleName()
-            );
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            assumeTrue(false, "Symbolic links are not available: " + exception.getClass().getSimpleName());
         }
 
-        ProjectPathViolationException exception = assertThrows(
-                ProjectPathViolationException.class,
-                () -> policy.isExcluded("first", validated)
-        );
+        ProjectPathViolationException exception = assertThrows(ProjectPathViolationException.class,
+                () -> policy.isExcluded("first", validated));
 
         assertEquals("Symbolic links are not allowed", exception.getMessage());
-        assertThrows(
-                ProjectPathViolationException.class,
-                () -> policy.checkAccess("first", validated)
-        );
+        assertThrows(ProjectPathViolationException.class, () -> policy.checkAccess("first", validated));
     }
 
-    private ProjectAccessPolicy globalPolicy(
-            ProjectRegistry registry,
-            PolicyRules rules
-    ) {
+    private ProjectAccessPolicy globalPolicy(ProjectRegistry registry, PolicyRules rules) {
         PolicyConfiguration configuration = new PolicyConfiguration(rules, Map.of());
         return new ProjectAccessPolicy(registry, configuration);
     }
 
     private static ProjectAccessPolicy getAccessPolicy(ProjectRegistry registry) {
-        PolicyRules global = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("Config/local.json"),
-                List.of()
-        );
-        PolicyRules project = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of("private/")
-        );
-        PolicyConfiguration configuration = new PolicyConfiguration(
-                global,
-                Map.of("first", project)
-        );
+        PolicyRules global = new PolicyRules(List.of(), List.of(), List.of("Config/local.json"), List.of());
+        PolicyRules project = new PolicyRules(List.of(), List.of(), List.of(), List.of("private/"));
+        PolicyConfiguration configuration = new PolicyConfiguration(global, Map.of("first", project));
         return new ProjectAccessPolicy(registry, configuration);
     }
 
     private static ProjectAccessPolicy getProjectAccessPolicy(ProjectRegistry registry) {
         PolicyRules global = new PolicyRules(
-                List.of("Key.log"),
-                List.of(".LOG"),
-                List.of("public/key.log"),
-                List.of("internal", "internal/keys")
-        );
-        PolicyRules project = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of("public")
-        );
-        PolicyConfiguration configuration = new PolicyConfiguration(
-                global,
-                Map.of("first", project)
-        );
+                List.of("Key.log"), List.of(".LOG"), List.of("public/key.log"), List.of("internal", "internal/keys"));
+        PolicyRules project = new PolicyRules(List.of(), List.of(), List.of(), List.of("public"));
+        PolicyConfiguration configuration = new PolicyConfiguration(global, Map.of("first", project));
         return new ProjectAccessPolicy(registry, configuration);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.w0nderfu11.projectcontext.core.server;
 
+import java.util.Objects;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
@@ -7,10 +8,7 @@ import org.eclipse.jetty.server.handler.GracefulHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Objects;
-
 public final class JettyServer {
-
     private static final Logger log = LoggerFactory.getLogger(JettyServer.class);
 
     private static final long STOP_TIMEOUT_MS = 5_000;
@@ -24,12 +22,7 @@ public final class JettyServer {
         this(host, port, handler, true);
     }
 
-    JettyServer(
-            String host,
-            int port,
-            Handler handler,
-            boolean stopAtShutdown
-    ) {
+    JettyServer(String host, int port, Handler handler, boolean stopAtShutdown) {
         this.host = validateHost(host);
         this.port = validatePort(port);
 

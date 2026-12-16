@@ -2,8 +2,16 @@ package io.github.w0nderfu11.projectcontext.gui.controller;
 
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
+import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import io.github.w0nderfu11.projectcontext.gui.view.ProjectsView;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -22,64 +30,45 @@ import javafx.stage.DirectoryChooser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.Callable;
-import java.util.function.Consumer;
-
 public final class ProjectsController {
-
     private record ProjectInput(String name, String root) {
     }
 
-    private record ProjectsSnapshot(
-            Map<String, String> projects,
-            boolean restartRequired
-    ) {
+    private record ProjectsSnapshot(Map<String, String> projects, boolean restartRequired) {
     }
 
-    private static final Logger log =
-            LoggerFactory.getLogger(ProjectsController.class);
+    private static final class ProjectsReloadException extends IOException {
+        private ProjectsReloadException(Throwable cause) {
+            super(
+                    "The configuration was saved, but the project list "
+                            + "could not be reloaded. Use Refresh to retry.",
+                    cause);
+        }
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(ProjectsController.class);
 
     private final ProjectsView view;
     private final ApplicationService applicationService;
     private final BackgroundOperationService backgroundService;
     private final Consumer<Boolean> restartRequiredConsumer;
 
-    public ProjectsController(
-            ProjectsView view,
-            ApplicationService applicationService,
-            BackgroundOperationService backgroundService,
-            Consumer<Boolean> restartRequiredConsumer
-    ) {
+    public ProjectsController(ProjectsView view, ApplicationService applicationService,
+            BackgroundOperationService backgroundService, Consumer<Boolean> restartRequiredConsumer) {
         this.view = view;
         this.applicationService = applicationService;
         this.backgroundService = backgroundService;
         this.restartRequiredConsumer = restartRequiredConsumer;
 
-        view.setActions(
-                this::addProject,
-                this::removeProject,
-                this::loadProjects
-        );
+        view.setActions(this::addProject, this::removeProject, this::loadProjects);
 
-        backgroundService.busyProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        view.setBusy(newValue)
-        );
+        backgroundService.busyProperty().addListener((observable, oldValue, newValue) -> view.setBusy(newValue));
 
         view.setBusy(backgroundService.isBusy());
     }
 
     public void loadProjects() {
-        execute(
-                view::showLoading,
-                this::readProjects,
-                "Failed to load projects"
-        );
+        execute(view::showLoading, this::readProjects, "Failed to load projects", true);
     }
 
     private void addProject() {
@@ -95,18 +84,13 @@ public final class ProjectsController {
 
         ProjectInput input = result.get();
 
-        execute(
-                view::showAdding,
-                () -> {
-                    applicationService.addProject(
-                            input.name(),
-                            Path.of(input.root())
-                    );
+        execute(view::showAdding, () -> {
+            applicationService.addProject(input.name(), Path.of(input.root()));
 
-                    return reloadAfterChange();
-                },
-                "Failed to add project or refresh the list"
-        );
+            return reloadAfterChange();
+        },
+                "Failed to add project",
+                false);
     }
 
     private void removeProject() {
@@ -114,18 +98,14 @@ public final class ProjectsController {
             return;
         }
 
-        Map.Entry<String, String> selected =
-                view.getSelectedProject();
+        Map.Entry<String, String> selected = view.getSelectedProject();
 
         if (selected == null) {
             return;
         }
 
         String name = selected.getKey();
-
-        Alert confirmation = new Alert(
-                Alert.AlertType.CONFIRMATION
-        );
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
 
         configureDialog(confirmation);
 
@@ -138,33 +118,23 @@ public final class ProjectsController {
                         Files and directories will not be deleted.
 
                         If the server is running, the change requires \
-                        a restart to take effect."""
-        );
+                        a restart to take effect.""");
 
-        ButtonType remove = new ButtonType(
-                "Remove",
-                ButtonBar.ButtonData.OK_DONE
-        );
+        ButtonType remove = new ButtonType("Remove", ButtonBar.ButtonData.OK_DONE);
 
-        confirmation.getButtonTypes().setAll(
-                ButtonType.CANCEL,
-                remove
-        );
+        confirmation.getButtonTypes().setAll(ButtonType.CANCEL, remove);
 
-        if (confirmation.showAndWait()
-                .orElse(ButtonType.CANCEL) != remove) {
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != remove) {
             return;
         }
 
-        execute(
-                view::showRemoving,
-                () -> {
-                    applicationService.removeProject(name);
+        execute(view::showRemoving, () -> {
+            applicationService.removeProject(name);
 
-                    return reloadAfterChange();
-                },
-                "Failed to remove project or refresh the list"
-        );
+            return reloadAfterChange();
+        },
+                "Failed to remove project",
+                false);
     }
 
     private Optional<ProjectInput> showAddDialog() {
@@ -187,78 +157,44 @@ public final class ProjectsController {
 
         rootField.setPromptText("Select or enter a directory");
 
-        Button browseButton = createBrowseButton(
-                dialog,
-                rootField,
-                nameField
-        );
+        Button browseButton = createBrowseButton(dialog, rootField, nameField);
 
         HBox.setHgrow(rootField, Priority.ALWAYS);
 
-        HBox rootRow = new HBox(
-                8,
-                rootField,
-                browseButton
-        );
+        HBox rootRow = new HBox(8, rootField, browseButton);
 
         rootRow.setAlignment(Pos.CENTER_LEFT);
 
-        Label description = new Label(
-                "If the server is running, changes will be "
-                        + "applied after restarting it."
-        );
+        Label description = new Label("If the server is running, changes will be " + "applied after restarting it.");
 
         description.getStyleClass().add("dialog-description");
         description.setWrapText(true);
 
-        VBox content = new VBox(
-                14,
-                new VBox(6, nameLabel, nameField),
-                new VBox(6, rootLabel, rootRow),
-                description
-        );
+        VBox content = new VBox(14, new VBox(6, nameLabel, nameField), new VBox(6, rootLabel, rootRow), description);
 
         content.getStyleClass().add("dialog-form");
 
         dialog.getDialogPane().setContent(content);
 
-        ButtonType add = new ButtonType(
-                "Add Project",
-                ButtonBar.ButtonData.OK_DONE
-        );
+        ButtonType add = new ButtonType("Add Project", ButtonBar.ButtonData.OK_DONE);
 
-        dialog.getDialogPane().getButtonTypes().setAll(
-                ButtonType.CANCEL,
-                add
-        );
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL, add);
 
         dialog.getDialogPane()
                 .lookupButton(add)
                 .disableProperty()
                 .bind(Bindings.createBooleanBinding(
-                        () -> isBlank(nameField.getText())
-                                || isBlank(rootField.getText()),
+                        () -> isBlank(nameField.getText()) || isBlank(rootField.getText()),
                         nameField.textProperty(),
-                        rootField.textProperty()
-                ));
+                        rootField.textProperty()));
 
         dialog.setResultConverter(button ->
-                button == add
-                        ? new ProjectInput(
-                        nameField.getText().strip(),
-                        rootField.getText()
-                )
-                        : null
-        );
+                button == add ? new ProjectInput(nameField.getText().strip(), rootField.getText()) : null);
 
         return dialog.showAndWait();
     }
 
-    private static Button createBrowseButton(
-            Dialog<ProjectInput> dialog,
-            TextField rootField,
-            TextField nameField
-    ) {
+    private static Button createBrowseButton(Dialog<ProjectInput> dialog, TextField rootField, TextField nameField) {
         Button browseButton = new Button("Browse");
 
         browseButton.setOnAction(event -> {
@@ -266,11 +202,7 @@ public final class ProjectsController {
 
             chooser.setTitle("Select Project Directory");
 
-            File directory = chooser.showDialog(
-                    dialog.getDialogPane()
-                            .getScene()
-                            .getWindow()
-            );
+            File directory = chooser.showDialog(dialog.getDialogPane().getScene().getWindow());
 
             if (directory != null) {
                 rootField.setText(directory.getAbsolutePath());
@@ -286,70 +218,63 @@ public final class ProjectsController {
 
     private static boolean isBlank(String value) {
         return value == null || value.codePoints().allMatch(
-                character -> Character.isWhitespace(character)
-                        || Character.isSpaceChar(character)
-        );
+                character -> Character.isWhitespace(character) || Character.isSpaceChar(character));
     }
 
     private ProjectsSnapshot readProjects() throws IOException {
-        ApplicationConfiguration configuration =
-                applicationService.getConfiguration();
+        ApplicationConfiguration configuration = applicationService.getConfiguration();
 
         boolean restartRequired = applicationService
                 .getActiveConfiguration()
                 .map(active -> !active.equals(configuration))
                 .orElse(false);
 
-        return new ProjectsSnapshot(
-                configuration.projects().projects(),
-                restartRequired
-        );
+        return new ProjectsSnapshot(configuration.projects().projects(), restartRequired);
     }
 
-    private ProjectsSnapshot reloadAfterChange()
-            throws IOException {
-
+    private ProjectsSnapshot reloadAfterChange() throws IOException {
         try {
             return readProjects();
         } catch (Exception exception) {
-            throw new IOException(
-                    "The configuration was saved, but the project list "
-                            + "could not be reloaded. Use Refresh to retry.",
-                    exception
-            );
+            throw new ProjectsReloadException(exception);
         }
     }
 
     private void execute(
-            Runnable showOperation,
-            Callable<ProjectsSnapshot> operation,
-            String errorMessage
-    ) {
+            Runnable showOperation, Callable<ProjectsSnapshot> operation, String errorMessage, boolean interruptible) {
         if (backgroundService.isBusy()) {
             return;
         }
 
         showOperation.run();
 
-        boolean accepted = backgroundService.execute(
-                operation,
-                result -> {
-                    view.showProjects(result.projects());
+        boolean accepted = backgroundService.execute(operation, result -> {
+            view.showProjects(result.projects());
 
-                    restartRequiredConsumer.accept(
-                            result.restartRequired()
-                    );
-                },
+            restartRequiredConsumer.accept(result.restartRequired());
+        },
                 failure -> {
                     log.error(errorMessage, failure);
+
+                    if (failure instanceof ProjectsReloadException) {
+                        view.invalidateConfiguration();
+
+                        if (applicationService.getServerState() == ServerState.RUNNING) {
+                            restartRequiredConsumer.accept(true);
+                        }
+
+                        view.showError(failure.getMessage());
+
+                        return;
+                    }
 
                     String message = failure.getMessage() != null
                             ? failure.getMessage()
                             : failure.getClass().getSimpleName();
 
                     view.showError(errorMessage + ": " + message);
-                }
-        );
+                },
+                interruptible);
 
         if (!accepted) {
             view.showError("Unable to start project operation");
@@ -363,9 +288,7 @@ public final class ProjectsController {
 
         DialogPane dialogPane = dialog.getDialogPane();
 
-        dialogPane.getStylesheets().addAll(
-                scene.getRoot().getStylesheets()
-        );
+        dialogPane.getStylesheets().addAll(scene.getRoot().getStylesheets());
 
         dialogPane.getStyleClass().add("app-dialog");
         dialogPane.setMinWidth(400);

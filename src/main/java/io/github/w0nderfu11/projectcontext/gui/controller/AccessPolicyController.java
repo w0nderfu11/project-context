@@ -7,41 +7,38 @@ import io.github.w0nderfu11.projectcontext.core.security.RuleType;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
 import io.github.w0nderfu11.projectcontext.gui.view.AccessPolicyView;
-import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
-import javafx.scene.Scene;
-import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class AccessPolicyController {
-
-    private record PolicySnapshot(
-            ApplicationConfiguration configuration,
-            boolean restartRequired
-    ) {
+    private record PolicySnapshot(ApplicationConfiguration configuration, boolean restartRequired) {
     }
 
-    private static final class PolicyReloadException
-            extends IOException {
-
+    private static final class PolicyReloadException extends IOException {
         private PolicyReloadException(Throwable cause) {
             super(
                     "The configuration was saved, but the access policy "
                             + "could not be reloaded. Reopen the tab to retry.",
-                    cause
-            );
+                    cause);
         }
     }
 
-    private static final Logger log =
-            LoggerFactory.getLogger(AccessPolicyController.class);
+    private static final Logger log = LoggerFactory.getLogger(AccessPolicyController.class);
 
     private final AccessPolicyView view;
     private final ApplicationService applicationService;
@@ -50,21 +47,14 @@ public final class AccessPolicyController {
 
     private boolean refreshPending;
 
-    public AccessPolicyController(
-            AccessPolicyView view,
-            ApplicationService applicationService,
-            BackgroundOperationService backgroundService,
-            Consumer<Boolean> restartRequiredConsumer
-    ) {
+    public AccessPolicyController(AccessPolicyView view, ApplicationService applicationService,
+            BackgroundOperationService backgroundService, Consumer<Boolean> restartRequiredConsumer) {
         this.view = view;
         this.applicationService = applicationService;
         this.backgroundService = backgroundService;
         this.restartRequiredConsumer = restartRequiredConsumer;
 
-        view.setActions(
-                this::addRule,
-                this::removeRule
-        );
+        view.setActions(this::addRule, this::removeRule);
 
         backgroundService.busyProperty().addListener(
                 (observable, oldValue, newValue) -> {
@@ -73,8 +63,7 @@ public final class AccessPolicyController {
                     if (!newValue && refreshPending) {
                         Platform.runLater(this::loadIfPending);
                     }
-                }
-        );
+                });
 
         view.setBusy(backgroundService.isBusy());
     }
@@ -95,18 +84,12 @@ public final class AccessPolicyController {
 
         refreshPending = false;
 
-        execute(
-                view::showLoading,
-                this::readPolicy,
-                "Failed to load access policy"
-        );
+        execute(view::showLoading, this::readPolicy, "Failed to load access policy", true);
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     private boolean canEditRules() {
-        return !refreshPending
-                && !backgroundService.isBusy()
-                && view.canEditRules();
+        return !refreshPending && !backgroundService.isBusy() && view.canEditRules();
     }
 
     private void addRule(RuleType type) {
@@ -115,15 +98,8 @@ public final class AccessPolicyController {
         }
 
         String projectName = view.getSelectedProjectName();
-
-        PolicyScope scope = projectName == null
-                ? PolicyScope.GLOBAL
-                : PolicyScope.PROJECT;
-
-        Optional<String> result = showAddDialog(
-                type,
-                projectName
-        );
+        PolicyScope scope = projectName == null ? PolicyScope.GLOBAL : PolicyScope.PROJECT;
+        Optional<String> result = showAddDialog(type, projectName);
 
         if (result.isEmpty() || !canEditRules()) {
             return;
@@ -131,39 +107,23 @@ public final class AccessPolicyController {
 
         String value = result.get();
 
-        execute(
-                view::showAdding,
-                () -> {
-                    applicationService.addRule(
-                            scope,
-                            projectName,
-                            type,
-                            value
-                    );
+        execute(view::showAdding, () -> {
+            applicationService.addRule(scope, projectName, type, value);
 
-                    return reloadAfterChange();
-                },
-                "Failed to add exclusion rule"
-        );
+            return reloadAfterChange();
+        },
+                "Failed to add exclusion rule",
+                false);
     }
 
-    private void removeRule(
-            RuleType type,
-            String value
-    ) {
+    private void removeRule(RuleType type, String value) {
         if (!canEditRules()) {
             return;
         }
 
         String projectName = view.getSelectedProjectName();
-
-        PolicyScope scope = projectName == null
-                ? PolicyScope.GLOBAL
-                : PolicyScope.PROJECT;
-
-        Alert confirmation = new Alert(
-                Alert.AlertType.CONFIRMATION
-        );
+        PolicyScope scope = projectName == null ? PolicyScope.GLOBAL : PolicyScope.PROJECT;
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
 
         configureDialog(confirmation);
 
@@ -177,45 +137,26 @@ public final class AccessPolicyController {
                         + "\n\nRemoving this rule may allow access "
                         + "to previously excluded files or directories."
                         + "\n\nIf the server is running, the change "
-                        + "requires a restart to take effect."
-        );
+                        + "requires a restart to take effect.");
 
-        ButtonType remove = new ButtonType(
-                "Remove",
-                ButtonBar.ButtonData.OK_DONE
-        );
+        ButtonType remove = new ButtonType("Remove", ButtonBar.ButtonData.OK_DONE);
 
-        confirmation.getButtonTypes().setAll(
-                ButtonType.CANCEL,
-                remove
-        );
+        confirmation.getButtonTypes().setAll(ButtonType.CANCEL, remove);
 
-        if (confirmation.showAndWait()
-                .orElse(ButtonType.CANCEL) != remove
-                || !canEditRules()) {
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != remove || !canEditRules()) {
             return;
         }
 
-        execute(
-                view::showRemoving,
-                () -> {
-                    applicationService.removeRule(
-                            scope,
-                            projectName,
-                            type,
-                            value
-                    );
+        execute(view::showRemoving, () -> {
+            applicationService.removeRule(scope, projectName, type, value);
 
-                    return reloadAfterChange();
-                },
-                "Failed to remove exclusion rule"
-        );
+            return reloadAfterChange();
+        },
+                "Failed to remove exclusion rule",
+                false);
     }
 
-    private Optional<String> showAddDialog(
-            RuleType type,
-            String projectName
-    ) {
+    private Optional<String> showAddDialog(RuleType type, String projectName) {
         Dialog<String> dialog = new Dialog<>();
 
         configureDialog(dialog);
@@ -225,68 +166,42 @@ public final class AccessPolicyController {
 
         dialog.getDialogPane().setPrefWidth(480);
 
-        Label scopeLabel = new Label(
-                "Scope: " + scopeName(projectName)
-        );
+        Label scopeLabel = new Label("Scope: " + scopeName(projectName));
 
         scopeLabel.getStyleClass().add("dialog-description");
         scopeLabel.setWrapText(true);
 
         Label valueLabel = new Label(ruleTypeName(type));
-
         TextField valueField = new TextField();
         valueField.setPromptText(ruleExample(type));
 
-        Label description = new Label(
-                "If the server is running, changes will be "
-                        + "applied after restarting it."
-        );
+        Label description = new Label("If the server is running, changes will be " + "applied after restarting it.");
 
         description.getStyleClass().add("dialog-description");
         description.setWrapText(true);
 
-        VBox content = new VBox(
-                14,
-                scopeLabel,
-                new VBox(6, valueLabel, valueField),
-                description
-        );
+        VBox content = new VBox(14, scopeLabel, new VBox(6, valueLabel, valueField), description);
 
         content.getStyleClass().add("dialog-form");
 
         dialog.getDialogPane().setContent(content);
 
-        ButtonType add = new ButtonType(
-                "Add Rule",
-                ButtonBar.ButtonData.OK_DONE
-        );
+        ButtonType add = new ButtonType("Add Rule", ButtonBar.ButtonData.OK_DONE);
 
-        dialog.getDialogPane().getButtonTypes().setAll(
-                ButtonType.CANCEL,
-                add
-        );
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL, add);
 
         dialog.getDialogPane()
                 .lookupButton(add)
                 .disableProperty()
-                .bind(Bindings.createBooleanBinding(
-                        () -> isBlank(valueField.getText()),
-                        valueField.textProperty()
-                ));
+                .bind(Bindings.createBooleanBinding(() -> isBlank(valueField.getText()), valueField.textProperty()));
 
-        dialog.setResultConverter(button ->
-                button == add
-                        ? valueField.getText()
-                        : null
-        );
+        dialog.setResultConverter(button -> button == add ? valueField.getText() : null);
 
         return dialog.showAndWait();
     }
 
     private static String scopeName(String projectName) {
-        return projectName == null
-                ? "Global"
-                : "Project: " + projectName;
+        return projectName == null ? "Global" : "Project: " + projectName;
     }
 
     private static String ruleTypeName(RuleType type) {
@@ -300,8 +215,8 @@ public final class AccessPolicyController {
 
     private static String ruleExample(RuleType type) {
         return switch (type) {
-            case FILE_NAME -> "secrets.json";
-            case EXTENSION -> ".env";
+            case FILE_NAME -> ".env";
+            case EXTENSION -> ".log";
             case FILE_PATH -> "config/secrets.json";
             case DIRECTORY_PATH -> "src/test";
         };
@@ -309,29 +224,21 @@ public final class AccessPolicyController {
 
     private static boolean isBlank(String value) {
         return value == null || value.codePoints().allMatch(
-                character -> Character.isWhitespace(character)
-                        || Character.isSpaceChar(character)
-        );
+                character -> Character.isWhitespace(character) || Character.isSpaceChar(character));
     }
 
     private PolicySnapshot readPolicy() throws IOException {
-        ApplicationConfiguration configuration =
-                applicationService.getConfiguration();
+        ApplicationConfiguration configuration = applicationService.getConfiguration();
 
         boolean restartRequired = applicationService
                 .getActiveConfiguration()
                 .map(active -> !active.equals(configuration))
                 .orElse(false);
 
-        return new PolicySnapshot(
-                configuration,
-                restartRequired
-        );
+        return new PolicySnapshot(configuration, restartRequired);
     }
 
-    private PolicySnapshot reloadAfterChange()
-            throws IOException {
-
+    private PolicySnapshot reloadAfterChange() throws IOException {
         try {
             return readPolicy();
         } catch (Exception exception) {
@@ -340,39 +247,27 @@ public final class AccessPolicyController {
     }
 
     private void execute(
-            Runnable showOperation,
-            Callable<PolicySnapshot> operation,
-            String errorMessage
-    ) {
+            Runnable showOperation, Callable<PolicySnapshot> operation, String errorMessage, boolean interruptible) {
         if (backgroundService.isBusy()) {
             return;
         }
 
         showOperation.run();
 
-        boolean accepted = backgroundService.execute(
-                operation,
-                result -> {
-                    ApplicationConfiguration configuration =
-                            result.configuration();
+        boolean accepted = backgroundService.execute(operation, result -> {
+            ApplicationConfiguration configuration = result.configuration();
 
-                    view.showConfiguration(
-                            configuration.projects().projects().keySet(),
-                            configuration.policy()
-                    );
+            view.showConfiguration(configuration.projects().projects().keySet(), configuration.policy());
 
-                    restartRequiredConsumer.accept(
-                            result.restartRequired()
-                    );
-                },
+            restartRequiredConsumer.accept(result.restartRequired());
+        },
                 failure -> {
                     log.error(errorMessage, failure);
 
                     if (failure instanceof PolicyReloadException) {
                         view.invalidateConfiguration();
 
-                        if (applicationService.getServerState()
-                                == ServerState.RUNNING) {
+                        if (applicationService.getServerState() == ServerState.RUNNING) {
                             restartRequiredConsumer.accept(true);
                         }
 
@@ -386,13 +281,11 @@ public final class AccessPolicyController {
                             : failure.getClass().getSimpleName();
 
                     view.showError(errorMessage + ": " + message);
-                }
-        );
+                },
+                interruptible);
 
         if (!accepted) {
-            view.showError(
-                    "Unable to start access policy operation"
-            );
+            view.showError("Unable to start access policy operation");
         }
     }
 
@@ -403,9 +296,7 @@ public final class AccessPolicyController {
 
         DialogPane dialogPane = dialog.getDialogPane();
 
-        dialogPane.getStylesheets().addAll(
-                scene.getRoot().getStylesheets()
-        );
+        dialogPane.getStylesheets().addAll(scene.getRoot().getStylesheets());
 
         dialogPane.getStyleClass().add("app-dialog");
         dialogPane.setMinWidth(400);

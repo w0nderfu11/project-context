@@ -1,15 +1,16 @@
-
 package io.github.w0nderfu11.projectcontext.core.services.reading;
 
-import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathViolationException;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessDeniedException;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
+import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathViolationException;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessDeniedException;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
 import java.io.IOException;
 import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
@@ -17,12 +18,10 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ReadFileServiceTest {
-
     private static final int MAX_BYTES = 256 * 1024;
 
     @TempDir
@@ -31,7 +30,6 @@ class ReadFileServiceTest {
     @Test
     void shouldReadFileAndPreserveContent() throws IOException {
         Path project = project();
-
         String content = """
                 public class Example {
 
@@ -40,7 +38,6 @@ class ReadFileServiceTest {
                     }
                 }
                 """;
-
         Path file = write(project, "Example.java", content);
         ReadFileService service = service(project);
 
@@ -50,37 +47,18 @@ class ReadFileServiceTest {
     @Test
     void shouldReadNestedFileAndRange() throws IOException {
         Path project = project();
-
-        Path directory = Files.createDirectories(
-                project.resolve("src/main/java")
-        );
-
-        Path file = Files.writeString(
-                directory.resolve("Example.java"),
-                "first\nsecond\nthird"
-        );
-
+        Path directory = Files.createDirectories(project.resolve("src/main/java"));
+        Path file = Files.writeString(directory.resolve("Example.java"), "first\nsecond\nthird");
         ReadFileService service = service(project);
 
-        assertEquals(
-                "first\nsecond\nthird",
-                service.read("project", file)
-        );
-
-        assertEquals(
-                "second\nthird",
-                service.readRange("project", file, 2, 3)
-        );
+        assertEquals("first\nsecond\nthird", service.read("project", file));
+        assertEquals("second\nthird", service.readRange("project", file, 2, 3));
     }
 
     @Test
     void shouldReadEmptyFile() throws IOException {
         Path project = project();
-
-        Path file = Files.createFile(
-                project.resolve("empty.txt")
-        );
-
+        Path file = Files.createFile(project.resolve("empty.txt"));
         ReadFileService service = service(project);
 
         assertEquals("", service.read("project", file));
@@ -91,150 +69,79 @@ class ReadFileServiceTest {
     void shouldAllowMaximumFileSize() throws IOException {
         Path project = project();
         String content = "a".repeat(MAX_BYTES);
-
         Path file = write(project, "large.txt", content);
 
-        assertEquals(
-                content,
-                service(project).read("project", file)
-        );
+        assertEquals(content, service(project).read("project", file));
     }
 
     @Test
     void shouldRejectFileExceedingMaximumSize() throws IOException {
         Path project = project();
+        Path file = write(project, "large.txt", "a".repeat(MAX_BYTES + 1));
 
-        Path file = write(
-                project,
-                "large.txt",
-                "a".repeat(MAX_BYTES + 1)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).read("project", file));
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).read("project", file)
-        );
-
-        assertEquals(
-                "file exceeds maximum allowed size: 262144 bytes",
-                exception.getMessage()
-        );
+        assertEquals("file exceeds maximum allowed size: 262144 bytes", exception.getMessage());
     }
 
     @Test
     void shouldRejectMalformedUtf8() throws IOException {
         Path project = project();
-
-        Path file = Files.write(
-                project.resolve("invalid.txt"),
-                new byte[]{(byte) 0xC3, (byte) 0x28}
-        );
-
+        Path file = Files.write(project.resolve("invalid.txt"), new byte[] {(byte) 0xC3, (byte) 0x28});
         ReadFileService service = service(project);
 
-        assertThrows(
-                MalformedInputException.class,
-                () -> service.read("project", file)
-        );
-
-        assertThrows(
-                MalformedInputException.class,
-                () -> service.readRange("project", file, 1, 1)
-        );
+        assertThrows(MalformedInputException.class, () -> service.read("project", file));
+        assertThrows(MalformedInputException.class, () -> service.readRange("project", file, 1, 1));
     }
 
     @Test
     void shouldRejectNullRegistry() {
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> new ReadFileService(null)
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class, () -> new ReadFileService(null));
 
-        assertEquals(
-                "projectRegistry must not be null",
-                exception.getMessage()
-        );
+        assertEquals("projectRegistry must not be null", exception.getMessage());
     }
 
     @Test
     void shouldRejectNullProjectName() throws IOException {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
-
         ReadFileService service = service(project);
+        NullPointerException readError = assertThrows(NullPointerException.class, () -> service.read(null, file));
 
-        NullPointerException readError = assertThrows(
-                NullPointerException.class,
-                () -> service.read(null, file)
-        );
+        NullPointerException rangeError = assertThrows(NullPointerException.class,
+                () -> service.readRange(null, file, 1, 1));
 
-        NullPointerException rangeError = assertThrows(
-                NullPointerException.class,
-                () -> service.readRange(null, file, 1, 1)
-        );
-
-        assertEquals(
-                "projectName must not be null",
-                readError.getMessage()
-        );
-
-        assertEquals(
-                "projectName must not be null",
-                rangeError.getMessage()
-        );
+        assertEquals("projectName must not be null", readError.getMessage());
+        assertEquals("projectName must not be null", rangeError.getMessage());
     }
 
     @Test
     void shouldRejectNullFilePath() throws IOException {
         ReadFileService service = service(project());
+        NullPointerException readError = assertThrows(NullPointerException.class, () -> service.read("project", null));
 
-        NullPointerException readError = assertThrows(
-                NullPointerException.class,
-                () -> service.read("project", null)
-        );
+        NullPointerException rangeError = assertThrows(NullPointerException.class,
+                () -> service.readRange("project", null, 1, 1));
 
-        NullPointerException rangeError = assertThrows(
-                NullPointerException.class,
-                () -> service.readRange("project", null, 1, 1)
-        );
-
-        assertEquals(
-                "filePath must not be null",
-                readError.getMessage()
-        );
-
-        assertEquals(
-                "filePath must not be null",
-                rangeError.getMessage()
-        );
+        assertEquals("filePath must not be null", readError.getMessage());
+        assertEquals("filePath must not be null", rangeError.getMessage());
     }
 
     @Test
     void shouldRejectUnregisteredProject() throws IOException {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
-
         ReadFileService service = service(project);
 
-        IllegalArgumentException readError = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.read("unknown", file)
-        );
+        IllegalArgumentException readError = assertThrows(IllegalArgumentException.class,
+                () -> service.read("unknown", file));
 
-        IllegalArgumentException rangeError = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.readRange("unknown", file, 1, 1)
-        );
+        IllegalArgumentException rangeError = assertThrows(IllegalArgumentException.class,
+                () -> service.readRange("unknown", file, 1, 1));
 
-        assertEquals(
-                "project is not registered: unknown",
-                readError.getMessage()
-        );
-
-        assertEquals(
-                "project is not registered: unknown",
-                rangeError.getMessage()
-        );
+        assertEquals("project is not registered: unknown", readError.getMessage());
+        assertEquals("project is not registered: unknown", rangeError.getMessage());
     }
 
     @Test
@@ -242,15 +149,8 @@ class ReadFileServiceTest {
         ReadFileService service = service(project());
         Path relative = Path.of("Example.java");
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.read("project", relative)
-        );
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.readRange("project", relative, 1, 1)
-        );
+        assertThrows(IllegalArgumentException.class, () -> service.read("project", relative));
+        assertThrows(IllegalArgumentException.class, () -> service.readRange("project", relative, 1, 1));
     }
 
     @Test
@@ -259,55 +159,69 @@ class ReadFileServiceTest {
         write(project, "Example.java", "hello");
 
         Path requested = project.resolve("src/../Example.java");
-
         ReadFileService service = service(project);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.read("project", requested)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.read("project", requested));
 
-        assertEquals(
-                "requestedPath must not contain '..' segments",
-                exception.getMessage()
-        );
+        assertEquals("requestedPath must not contain '..' segments", exception.getMessage());
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.readRange("project", requested, 1, 1)
-        );
+        assertThrows(IllegalArgumentException.class, () -> service.readRange("project", requested, 1, 1));
+    }
+
+    @Test
+    void shouldReadOnlyRegisteredMarkerOnCaseSensitiveFileSystem() throws IOException {
+        Path root = project();
+        Path sibling = root.resolveSibling("Project");
+
+        assumeTrue(Files.notExists(sibling), "Case-sensitive directory required");
+
+        Files.createDirectory(sibling);
+
+        Path inside = write(root, "marker.txt", "inside");
+        Path outside = write(sibling, "marker.txt", "outside");
+        ReadFileService service = service(root);
+
+        assertEquals("inside", service.read("project", inside));
+        assertEquals("inside", service.readRange("project", inside, 1, 1));
+
+        assertThrows(ProjectPathViolationException.class, () -> service.read("project", outside));
+        assertThrows(ProjectPathViolationException.class, () -> service.readRange("project", outside, 1, 1));
+    }
+
+    @Test
+    void shouldApplyPolicyToCaseInsensitiveAliases() throws IOException {
+        Path root = project();
+        Path nested = Files.createDirectory(root.resolve("Nested"));
+
+        write(nested, "Marker.txt", "inside");
+
+        Path alias = root.resolveSibling("PROJECT").resolve("nested/MARKER.TXT");
+
+        assumeTrue(alias.startsWith(root) && Files.exists(alias), "Case-insensitive aliases required");
+
+        assertEquals("inside", service(root).read("project", alias));
+
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of("NESTED/marker.txt"), List.of());
+        ReadFileService restricted = service(root, new PolicyConfiguration(rules, Map.of()));
+
+        assertThrows(ProjectAccessDeniedException.class, () -> restricted.read("project", alias));
     }
 
     @Test
     void shouldRejectFileOutsideProjectRoot() throws IOException {
         Path project = project();
-
-        Path outside = Files.writeString(
-                tempDir.toRealPath().resolve("outside.txt"),
-                "secret"
-        );
-
+        Path outside = Files.writeString(tempDir.toRealPath().resolve("outside.txt"), "secret");
         ReadFileService service = service(project);
 
-        ProjectPathViolationException readError = assertThrows(
-                ProjectPathViolationException.class,
-                () -> service.read("project", outside)
-        );
+        ProjectPathViolationException readError = assertThrows(ProjectPathViolationException.class,
+                () -> service.read("project", outside));
 
-        ProjectPathViolationException rangeError = assertThrows(
-                ProjectPathViolationException.class,
-                () -> service.readRange("project", outside, 1, 1)
-        );
+        ProjectPathViolationException rangeError = assertThrows(ProjectPathViolationException.class,
+                () -> service.readRange("project", outside, 1, 1));
 
-        assertEquals(
-                "Path is outside the registered project root",
-                readError.getMessage()
-        );
-
-        assertEquals(
-                readError.getMessage(),
-                rangeError.getMessage()
-        );
+        assertEquals("Path is outside the registered project root", readError.getMessage());
+        assertEquals(readError.getMessage(), rangeError.getMessage());
 
         assertFalse(readError.getMessage().contains(outside.toString()));
     }
@@ -316,106 +230,56 @@ class ReadFileServiceTest {
     void shouldRejectMissingFile() throws IOException {
         Path project = project();
         Path missing = project.resolve("missing.txt");
-
         ReadFileService service = service(project);
 
-        assertThrows(
-                NoSuchFileException.class,
-                () -> service.read("project", missing)
-        );
-
-        assertThrows(
-                NoSuchFileException.class,
-                () -> service.readRange("project", missing, 1, 1)
-        );
+        assertThrows(NoSuchFileException.class, () -> service.read("project", missing));
+        assertThrows(NoSuchFileException.class, () -> service.readRange("project", missing, 1, 1));
     }
 
     @Test
     void shouldRejectDirectoryAsFile() throws IOException {
         Path project = project();
-
-        Path directory = Files.createDirectory(
-                project.resolve("directory")
-        );
-
+        Path directory = Files.createDirectory(project.resolve("directory"));
         ReadFileService service = service(project);
 
-        IllegalArgumentException readError = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.read("project", directory)
-        );
+        IllegalArgumentException readError = assertThrows(IllegalArgumentException.class,
+                () -> service.read("project", directory));
 
-        IllegalArgumentException rangeError = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.readRange("project", directory, 1, 1)
-        );
+        IllegalArgumentException rangeError = assertThrows(IllegalArgumentException.class,
+                () -> service.readRange("project", directory, 1, 1));
 
-        assertEquals(
-                "file path must point to a regular file: " + directory,
-                readError.getMessage()
-        );
-
-        assertEquals(
-                readError.getMessage(),
-                rangeError.getMessage()
-        );
+        assertEquals("file path must point to a regular file: " + directory, readError.getMessage());
+        assertEquals(readError.getMessage(), rangeError.getMessage());
     }
 
     @Test
-    void shouldRejectInternalSymlinkForReadAndRange()
-            throws IOException {
-
+    void shouldRejectInternalSymlinkForReadAndRange() throws IOException {
         Path project = project();
         Path target = write(project, "target.txt", "first\nsecond");
-
-        Path link = createSymlink(
-                project.resolve("internal-link.txt"),
-                target
-        );
-
+        Path link = createSymlink(project.resolve("internal-link.txt"), target);
         ReadFileService service = service(project);
 
         assertSymlinkRejected(service, link);
     }
 
     @Test
-    void shouldRejectExternalSymlinkForReadAndRange()
-            throws IOException {
-
+    void shouldRejectExternalSymlinkForReadAndRange() throws IOException {
         Path project = project();
-
-        Path outside = Files.writeString(
-                tempDir.toRealPath().resolve("secret.txt"),
-                "secret"
-        );
-
-        Path link = createSymlink(
-                project.resolve("external-link.txt"),
-                outside
-        );
-
+        Path outside = Files.writeString(tempDir.toRealPath().resolve("secret.txt"), "secret");
+        Path link = createSymlink(project.resolve("external-link.txt"), outside);
         ReadFileService service = service(project);
 
         assertSymlinkRejected(service, link);
     }
 
     @Test
-    void shouldRejectIntermediateSymlinkDirectory()
-            throws IOException {
-
+    void shouldRejectIntermediateSymlinkDirectory() throws IOException {
         Path project = project();
-
-        Path directory = Files.createDirectory(
-                project.resolve("src")
-        );
+        Path directory = Files.createDirectory(project.resolve("src"));
 
         write(directory, "Example.java", "hello");
 
-        Path link = createSymlink(
-                project.resolve("linked-src"),
-                directory
-        );
-
+        Path link = createSymlink(project.resolve("linked-src"), directory);
         Path requested = link.resolve("Example.java");
 
         assertSymlinkRejected(service(project), requested);
@@ -424,120 +288,59 @@ class ReadFileServiceTest {
     @Test
     void shouldReadSpecificLineRange() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "first\nsecond\nthird\nfourth\nfifth");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "first\nsecond\nthird\nfourth\nfifth"
-        );
-
-        assertEquals(
-                "second\nthird\nfourth",
-                service(project).readRange("project", file, 2, 4)
-        );
+        assertEquals("second\nthird\nfourth", service(project).readRange("project", file, 2, 4));
     }
 
     @Test
     void shouldReadSingleLine() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "first\nsecond\nthird");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "first\nsecond\nthird"
-        );
-
-        assertEquals(
-                "second",
-                service(project).readRange("project", file, 2, 2)
-        );
+        assertEquals("second", service(project).readRange("project", file, 2, 2));
     }
 
     @Test
     void shouldReadRangeBeyondEndOfFile() throws IOException {
         Path project = project();
-
-        Path file = write(
-                project,
-                "Example.java",
-                "first\nsecond\nthird"
-        );
-
+        Path file = write(project, "Example.java", "first\nsecond\nthird");
         ReadFileService service = service(project);
 
-        assertEquals(
-                "second\nthird",
-                service.readRange("project", file, 2, 100)
-        );
-
-        assertEquals(
-                "",
-                service.readRange("project", file, 10, 20)
-        );
+        assertEquals("second\nthird", service.readRange("project", file, 2, 100));
+        assertEquals("", service.readRange("project", file, 10, 20));
     }
 
     @Test
     void shouldPreserveEmptyLinesWithinRange() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "first\n\nthird\n\nfifth");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "first\n\nthird\n\nfifth"
-        );
-
-        assertEquals(
-                "\nthird\n",
-                service(project).readRange("project", file, 2, 4)
-        );
+        assertEquals("\nthird\n", service(project).readRange("project", file, 2, 4));
     }
 
     @Test
     void shouldNormalizeCrLfLineEndings() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "first\r\nsecond\r\nthird");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "first\r\nsecond\r\nthird"
-        );
-
-        assertEquals(
-                "first\nsecond\nthird",
-                service(project).readRange("project", file, 1, 3)
-        );
+        assertEquals("first\nsecond\nthird", service(project).readRange("project", file, 1, 3));
     }
 
     @Test
     void shouldNormalizeCrLineEndings() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "first\rsecond\rthird");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "first\rsecond\rthird"
-        );
-
-        assertEquals(
-                "first\nsecond\nthird",
-                service(project).readRange("project", file, 1, 3)
-        );
+        assertEquals("first\nsecond\nthird", service(project).readRange("project", file, 1, 3));
     }
 
     @Test
     void shouldReadUnicodeContent() throws IOException {
         Path project = project();
+        Path file = write(project, "Example.java", "hello\nПривет\n你好\nworld");
 
-        Path file = write(
-                project,
-                "Example.java",
-                "hello\nПривет\n你好\nworld"
-        );
-
-        assertEquals(
-                "Привет\n你好",
-                service(project).readRange("project", file, 2, 3)
-        );
+        assertEquals("Привет\n你好", service(project).readRange("project", file, 2, 3));
     }
 
     @Test
@@ -545,17 +348,10 @@ class ReadFileServiceTest {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 0, 10
-                )
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 0, 10));
 
-        assertEquals(
-                "invalid line range: startLine=0, endLine=10",
-                exception.getMessage()
-        );
+        assertEquals("invalid line range: startLine=0, endLine=10", exception.getMessage());
     }
 
     @Test
@@ -563,30 +359,19 @@ class ReadFileServiceTest {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 10, 5
-                )
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 10, 5));
 
-        assertEquals(
-                "invalid line range: startLine=10, endLine=5",
-                exception.getMessage()
-        );
+        assertEquals("invalid line range: startLine=10, endLine=5", exception.getMessage());
     }
 
     @Test
     void shouldAllowMaximumLineRange() throws IOException {
         Path project = project();
         String content = "line\n".repeat(299) + "line";
-
         Path file = write(project, "Example.java", content);
 
-        assertEquals(
-                content,
-                service(project).readRange("project", file, 1, 300)
-        );
+        assertEquals(content, service(project).readRange("project", file, 1, 300));
     }
 
     @Test
@@ -594,17 +379,10 @@ class ReadFileServiceTest {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 1, 301
-                )
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 1, 301));
 
-        assertEquals(
-                "line range exceeds maximum allowed lines: 300",
-                exception.getMessage()
-        );
+        assertEquals("line range exceeds maximum allowed lines: 300", exception.getMessage());
     }
 
     @Test
@@ -612,107 +390,57 @@ class ReadFileServiceTest {
         Path project = project();
         Path file = write(project, "Example.java", "hello");
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 1, Integer.MAX_VALUE
-                )
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 1, Integer.MAX_VALUE));
 
-        assertEquals(
-                "line range exceeds maximum allowed lines: 300",
-                exception.getMessage()
-        );
+        assertEquals("line range exceeds maximum allowed lines: 300", exception.getMessage());
     }
 
     @Test
     void shouldAllowMaximumRangeResultSize() throws IOException {
         Path project = project();
         String content = "a".repeat(MAX_BYTES);
-
         Path file = write(project, "large.txt", content);
 
-        assertEquals(
-                content,
-                service(project).readRange("project", file, 1, 1)
-        );
+        assertEquals(content, service(project).readRange("project", file, 1, 1));
     }
 
     @Test
     void shouldRejectOversizedRangeResult() throws IOException {
         Path project = project();
+        Path file = write(project, "large.txt", "a".repeat(MAX_BYTES + 1));
 
-        Path file = write(
-                project,
-                "large.txt",
-                "a".repeat(MAX_BYTES + 1)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 1, 1));
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 1, 1
-                )
-        );
-
-        assertEquals(
-                "file range exceeds maximum allowed size: 262144 bytes",
-                exception.getMessage()
-        );
+        assertEquals("file range exceeds maximum allowed size: 262144 bytes", exception.getMessage());
     }
 
     @Test
     void shouldRejectOversizedUtf8RangeResult() throws IOException {
         Path project = project();
+        Path file = write(project, "unicode.txt", "я".repeat(131_073));
 
-        Path file = write(
-                project,
-                "unicode.txt",
-                "я".repeat(131_073)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service(project).readRange("project", file, 1, 1));
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service(project).readRange(
-                        "project", file, 1, 1
-                )
-        );
-
-        assertEquals(
-                "file range exceeds maximum allowed size: 262144 bytes",
-                exception.getMessage()
-        );
+        assertEquals("file range exceeds maximum allowed size: 262144 bytes", exception.getMessage());
     }
 
     @Test
     void shouldAllowSmallRangeFromLargeFile() throws IOException {
         Path project = project();
+        Path file = write(project, "large.txt", "first\n" + "ignored\n".repeat(40_000));
 
-        Path file = write(
-                project,
-                "large.txt",
-                "first\n" + "ignored\n".repeat(40_000)
-        );
-
-        assertEquals(
-                "first",
-                service(project).readRange("project", file, 1, 1)
-        );
+        assertEquals("first", service(project).readRange("project", file, 1, 1));
     }
 
     @Test
     void shouldRejectNullAccessPolicy() throws IOException {
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", project())
-        );
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", project()));
 
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> new ReadFileService(
-                        registry,
-                        null
-                )
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> new ReadFileService(registry, null));
 
         assertEquals("accessPolicy must not be null", exception.getMessage());
     }
@@ -721,10 +449,7 @@ class ReadFileServiceTest {
     void shouldReadFileAndRangeWithEmptyPolicy() throws IOException {
         Path project = project();
         Path file = write(project, ".env", "first\nsecond");
-        ReadFileService service = service(
-                project,
-                PolicyConfiguration.empty()
-        );
+        ReadFileService service = service(project, PolicyConfiguration.empty());
 
         assertEquals("first\nsecond", service.read("project", file));
         assertEquals("second", service.readRange("project", file, 2, 2));
@@ -733,30 +458,12 @@ class ReadFileServiceTest {
     @Test
     void shouldApplyGlobalFileNameRuleToFullAndRangeReads() throws IOException {
         Path project = project();
-        Path excluded = Files.write(
-                project.resolve(".env"),
-                new byte[]{(byte) 0xC3, (byte) 0x28}
-        );
+        Path excluded = Files.write(project.resolve(".env"), new byte[] {(byte) 0xC3, (byte) 0x28});
         Path allowed = write(project, "docker.env", "first\nsecond");
-        PolicyRules global = new PolicyRules(
-                List.of(".env"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-        ReadFileService service = service(
-                project,
-                new PolicyConfiguration(
-                        global,
-                        Map.of()
-                )
-        );
+        PolicyRules global = new PolicyRules(List.of(".env"), List.of(), List.of(), List.of());
+        ReadFileService service = service(project, new PolicyConfiguration(global, Map.of()));
 
-        assertAccessDenied(
-                service,
-                excluded,
-                "Access denied by GLOBAL FILE_NAME rule: .env"
-        );
+        assertAccessDenied(service, excluded, "Access denied by GLOBAL FILE_NAME rule: .env");
         assertEquals("first\nsecond", service.read("project", allowed));
         assertEquals("second", service.readRange("project", allowed, 2, 2));
     }
@@ -765,25 +472,10 @@ class ReadFileServiceTest {
     void shouldRejectFileExcludedByGlobalExtension() throws IOException {
         Path project = project();
         Path file = write(project, "server.LOG", "log content");
-        PolicyRules global = new PolicyRules(
-                List.of(),
-                List.of(".log"),
-                List.of(),
-                List.of()
-        );
-        ReadFileService service = service(
-                project,
-                new PolicyConfiguration(
-                        global,
-                        Map.of()
-                )
-        );
+        PolicyRules global = new PolicyRules(List.of(), List.of(".log"), List.of(), List.of());
+        ReadFileService service = service(project, new PolicyConfiguration(global, Map.of()));
 
-        assertAccessDenied(
-                service,
-                file,
-                "Access denied by GLOBAL EXTENSION rule: .log"
-        );
+        assertAccessDenied(service, file, "Access denied by GLOBAL EXTENSION rule: .log");
     }
 
     @Test
@@ -791,25 +483,11 @@ class ReadFileServiceTest {
         Path project = project();
         Path config = Files.createDirectory(project.resolve("config"));
         Path file = write(config, "local.json", "configuration");
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("config/local.json"),
-                List.of()
-        );
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of("config/local.json"), List.of());
         ReadFileService service = service(
-                project,
-                new PolicyConfiguration(
-                        PolicyRules.empty(),
-                        Map.of("project", rules)
-                )
-        );
+                project, new PolicyConfiguration(PolicyRules.empty(), Map.of("project", rules)));
 
-        assertAccessDenied(
-                service,
-                file,
-                "Access denied by PROJECT FILE_PATH rule: config/local.json"
-        );
+        assertAccessDenied(service, file, "Access denied by PROJECT FILE_PATH rule: config/local.json");
     }
 
     @Test
@@ -817,84 +495,94 @@ class ReadFileServiceTest {
         Path project = project();
         Path nested = Files.createDirectories(project.resolve("private/nested"));
         Path file = write(nested, "key.txt", "key content");
-        PolicyRules global = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of("private")
-        );
-        ReadFileService service = service(
-                project,
-                new PolicyConfiguration(
-                        global,
-                        Map.of()
-                )
-        );
+        PolicyRules global = new PolicyRules(List.of(), List.of(), List.of(), List.of("private"));
+        ReadFileService service = service(project, new PolicyConfiguration(global, Map.of()));
 
-        assertAccessDenied(
-                service,
-                file,
-                "Access denied by GLOBAL DIRECTORY_PATH rule: private"
-        );
+        assertAccessDenied(service, file, "Access denied by GLOBAL DIRECTORY_PATH rule: private");
+    }
+
+    @Test
+    void shouldReadBeginningOfLargeFileAndRejectDistantRange() throws IOException {
+        Path root = project();
+        Path file = write(root, "large.txt", "first\n" + "x".repeat(8 * 1024 * 1024) + "\nlast");
+        ReadFileService reader = service(root);
+
+        assertEquals("first", reader.readRange("project", file, 1, 1));
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> reader.readRange("project", file, 3, 3));
+
+        assertEquals("file range exceeds maximum scan of 8388608 bytes", failure.getMessage());
+    }
+
+    @Test
+    void shouldDistinguishExactScanBoundaryFromIncompleteUtf8AndNaturalEnd() throws IOException {
+        Path root = project();
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", root));
+        ReadFileService reader = new ReadFileService(registry,
+                new ProjectAccessPolicy(registry, PolicyConfiguration.empty()), new ReadLimits(32, 16, 3, 4, 2));
+
+        Path file = write(root, "sample.txt", "abc");
+
+        assertEquals("abc", reader.readRange("project", file, 1, 2));
+
+        Files.writeString(file, "ab\u00e9");
+        assertEquals("ab\u00e9", reader.readRange("project", file, 1, 2));
+        assertEquals("", reader.readRange("project", file, 2, 2));
+
+        Files.writeString(file, "abc\u00e9");
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> reader.readRange("project", file, 1, 1));
+        assertEquals("file range exceeds maximum scan of 4 bytes", failure.getMessage());
+
+        for (String separator : List.of("\r", "\n", "\r\n")) {
+            Files.writeString(file, "abc" + separator + "more");
+            assertEquals("abc", reader.readRange("project", file, 1, 1));
+            assertThrows(IllegalArgumentException.class, () -> reader.readRange("project", file, 1, 2));
+        }
+    }
+
+    @Test
+    void shouldCountBytesSkippedBeforeRangeAtBufferBoundary() throws IOException {
+        Path root = project();
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", root));
+        ReadFileService reader = new ReadFileService(registry,
+                new ProjectAccessPolicy(registry, PolicyConfiguration.empty()), new ReadLimits(32, 16, 3, 8195, 2));
+
+        Path file = write(root, "sample.txt", "a".repeat(8191) + "\r\n\u00e9");
+
+        assertEquals("\u00e9", reader.readRange("project", file, 2, 2));
+
+        Files.writeString(file, "a".repeat(8191) + "\r\n\u00e9x");
+        assertThrows(IllegalArgumentException.class, () -> reader.readRange("project", file, 2, 2));
     }
 
     private Path project() throws IOException {
-        return Files.createDirectory(
-                tempDir.toRealPath().resolve("project")
-        );
+        return Files.createDirectory(tempDir.toRealPath().resolve("project"));
     }
 
-    private Path write(Path directory, String name, String content)
-            throws IOException {
-
-        return Files.writeString(
-                directory.resolve(name),
-                content
-        );
+    private Path write(Path directory, String name, String content) throws IOException {
+        return Files.writeString(directory.resolve(name), content);
     }
 
-    private ReadFileService service(Path project)
-            throws IOException {
-
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", project)
-        );
+    private ReadFileService service(Path project) throws IOException {
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", project));
 
         return new ReadFileService(registry);
     }
 
-    private ReadFileService service(
-            Path project,
-            PolicyConfiguration configuration
-    ) throws IOException {
+    private ReadFileService service(Path project, PolicyConfiguration configuration) throws IOException {
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", project));
+        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(registry, configuration);
 
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", project)
-        );
-        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
-                registry,
-                configuration
-        );
-
-        return new ReadFileService(
-                registry,
-                accessPolicy
-        );
+        return new ReadFileService(registry, accessPolicy);
     }
 
-    private void assertAccessDenied(
-            ReadFileService service,
-            Path file,
-            String message
-    ) {
-        ProjectAccessDeniedException readError = assertThrows(
-                ProjectAccessDeniedException.class,
-                () -> service.read("project", file)
-        );
-        ProjectAccessDeniedException rangeError = assertThrows(
-                ProjectAccessDeniedException.class,
-                () -> service.readRange("project", file, 1, 1)
-        );
+    private void assertAccessDenied(ReadFileService service, Path file, String message) {
+        ProjectAccessDeniedException readError = assertThrows(ProjectAccessDeniedException.class,
+                () -> service.read("project", file));
+        ProjectAccessDeniedException rangeError = assertThrows(ProjectAccessDeniedException.class,
+                () -> service.readRange("project", file, 1, 1));
 
         assertEquals(message, readError.getMessage());
         assertEquals(message, rangeError.getMessage());
@@ -903,43 +591,21 @@ class ReadFileServiceTest {
     private Path createSymlink(Path link, Path target) {
         try {
             return Files.createSymbolicLink(link, target);
-        } catch (
-                UnsupportedOperationException
-                | IOException
-                | SecurityException exception
-        ) {
-            assumeTrue(
-                    false,
-                    "Symbolic links are not available: "
-                            + exception.getClass().getSimpleName()
-            );
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            assumeTrue(false, "Symbolic links are not available: " + exception.getClass().getSimpleName());
 
             throw new AssertionError("Unreachable");
         }
     }
 
-    private void assertSymlinkRejected(
-            ReadFileService service,
-            Path filePath
-    ) {
-        ProjectPathViolationException readError = assertThrows(
-                ProjectPathViolationException.class,
-                () -> service.read("project", filePath)
-        );
+    private void assertSymlinkRejected(ReadFileService service, Path filePath) {
+        ProjectPathViolationException readError = assertThrows(ProjectPathViolationException.class,
+                () -> service.read("project", filePath));
 
-        ProjectPathViolationException rangeError = assertThrows(
-                ProjectPathViolationException.class,
-                () -> service.readRange("project", filePath, 1, 1)
-        );
+        ProjectPathViolationException rangeError = assertThrows(ProjectPathViolationException.class,
+                () -> service.readRange("project", filePath, 1, 1));
 
-        assertEquals(
-                "Symbolic links are not allowed",
-                readError.getMessage()
-        );
-
-        assertEquals(
-                readError.getMessage(),
-                rangeError.getMessage()
-        );
+        assertEquals("Symbolic links are not allowed", readError.getMessage());
+        assertEquals(readError.getMessage(), rangeError.getMessage());
     }
 }

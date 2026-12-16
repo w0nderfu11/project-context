@@ -4,8 +4,7 @@ import java.io.IOException;
 import java.io.Reader;
 
 final class BoundedLineReader {
-
-    private static final int MAX_LINE_LENGTH = 5_000;
+    private final int maxLineLength;
 
     private final Reader reader;
     private final Runnable checkDeadline;
@@ -16,10 +15,12 @@ final class BoundedLineReader {
     private long lineNumber;
     private boolean afterCarriageReturn;
 
-    BoundedLineReader(
-            Reader reader,
-            Runnable checkDeadline
-    ) {
+    BoundedLineReader(Reader reader, Runnable checkDeadline) {
+        this(reader, checkDeadline, ContentSearchLimits.DEFAULT.lineLength());
+    }
+
+    BoundedLineReader(Reader reader, Runnable checkDeadline, int maxLineLength) {
+        this.maxLineLength = maxLineLength;
         this.reader = reader;
         this.checkDeadline = checkDeadline;
     }
@@ -62,7 +63,7 @@ final class BoundedLineReader {
             }
 
             if (!oversized) {
-                if (content.length() == MAX_LINE_LENGTH) {
+                if (content.length() == maxLineLength) {
                     oversized = true;
                 } else {
                     content.append(current);
@@ -70,15 +71,9 @@ final class BoundedLineReader {
             }
         }
 
-        return new Line(
-                ++lineNumber,
-                oversized ? null : content.toString()
-        );
+        return new Line(++lineNumber, oversized ? null : content.toString());
     }
 
-    record Line(
-            long number,
-            String content
-    ) {
+    record Line(long number, String content) {
     }
 }

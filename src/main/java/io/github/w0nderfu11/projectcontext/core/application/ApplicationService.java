@@ -9,11 +9,11 @@ import io.github.w0nderfu11.projectcontext.core.application.configuration.projec
 import io.github.w0nderfu11.projectcontext.core.application.configuration.projects.ProjectConfigurationStore;
 import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettingsService;
 import io.github.w0nderfu11.projectcontext.core.application.settings.ApplicationSettingsStore;
+import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.CanonicalPaths;
 import io.github.w0nderfu11.projectcontext.core.security.PolicyScope;
 import io.github.w0nderfu11.projectcontext.core.security.RuleType;
 import io.github.w0nderfu11.projectcontext.core.server.ServerLifecycleService;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class ApplicationService implements AutoCloseable {
-
     private final Path projectsConfigurationPath;
     private final Path policyConfigurationPath;
 
@@ -30,26 +29,12 @@ public final class ApplicationService implements AutoCloseable {
     private final ApplicationSettingsStore settingsStore;
     private final ServerLifecycleService server;
 
-    public ApplicationService(Path configurationDirectory)
-            throws IOException {
-
-        Path directory = prepareConfigurationDirectory(
-                configurationDirectory
-        );
-
-        this.projectsConfigurationPath =
-                directory.resolve("projects.json");
-
-        this.policyConfigurationPath =
-                directory.resolve("policy.json");
-
-        this.projectStore = new ProjectConfigurationStore(
-                projectsConfigurationPath
-        );
-
-        this.settingsStore = new ApplicationSettingsStore(
-                directory.resolve("settings.json")
-        );
+    public ApplicationService(Path configurationDirectory) throws IOException {
+        Path directory = prepareConfigurationDirectory(configurationDirectory);
+        this.projectsConfigurationPath = directory.resolve("projects.json");
+        this.policyConfigurationPath = directory.resolve("policy.json");
+        this.projectStore = new ProjectConfigurationStore(projectsConfigurationPath);
+        this.settingsStore = new ApplicationSettingsStore(directory.resolve("settings.json"));
 
         initializeConfiguration();
 
@@ -58,50 +43,27 @@ public final class ApplicationService implements AutoCloseable {
         this.server = new ServerLifecycleService(directory);
     }
 
-    public synchronized ApplicationConfiguration getConfiguration()
-            throws IOException {
-
+    public synchronized ApplicationConfiguration getConfiguration() throws IOException {
         ProjectConfiguration projects = projectStore.load();
+        PolicyConfiguration policy = createPolicyStore(projects).load();
 
-        PolicyConfiguration policy =
-                createPolicyStore(projects).load();
-
-        return new ApplicationConfiguration(
-                projects,
-                policy,
-                settingsStore.load()
-        );
+        return new ApplicationConfiguration(projects, policy, settingsStore.load());
     }
 
-    public synchronized void addProject(
-            String name,
-            Path root
-    ) throws IOException {
-
-        ProjectConfigurationService service =
-                createProjectService();
+    public synchronized void addProject(String name, Path root) throws IOException {
+        ProjectConfigurationService service = createProjectService();
 
         createPolicyStore(service.getConfiguration()).load();
 
         service.addProject(name, root);
     }
 
-    public synchronized void removeProject(String name)
-            throws IOException {
-
+    public synchronized void removeProject(String name) throws IOException {
         Objects.requireNonNull(name, "project name must not be null");
 
-        ProjectConfigurationService projectService =
-                createProjectService();
-
-        PolicyConfigurationService policyService =
-                createPolicyService(
-                        projectService.getConfiguration()
-                );
-
-        PolicyRules rules = policyService.getConfiguration()
-                .projects()
-                .get(name);
+        ProjectConfigurationService projectService = createProjectService();
+        PolicyConfigurationService policyService = createPolicyService(projectService.getConfiguration());
+        PolicyRules rules = policyService.getConfiguration().projects().get(name);
 
         if (PolicyRules.empty().equals(rules)) {
             policyService.removeEmptyProjectPolicy(name);
@@ -111,46 +73,21 @@ public final class ApplicationService implements AutoCloseable {
     }
 
     public synchronized void addRule(
-            PolicyScope scope,
-            String projectName,
-            RuleType type,
-            String value
-    ) throws IOException {
+            PolicyScope scope, String projectName, RuleType type, String value) throws IOException {
+        PolicyConfigurationService service = createPolicyService(projectStore.load());
 
-        PolicyConfigurationService service =
-                createPolicyService(projectStore.load());
-
-        service.addRule(
-                scope,
-                projectName,
-                type,
-                value
-        );
+        service.addRule(scope, projectName, type, value);
     }
 
     public synchronized void removeRule(
-            PolicyScope scope,
-            String projectName,
-            RuleType type,
-            String value
-    ) throws IOException {
+            PolicyScope scope, String projectName, RuleType type, String value) throws IOException {
+        PolicyConfigurationService service = createPolicyService(projectStore.load());
 
-        PolicyConfigurationService service =
-                createPolicyService(projectStore.load());
-
-        service.removeRule(
-                scope,
-                projectName,
-                type,
-                value
-        );
+        service.removeRule(scope, projectName, type, value);
     }
 
-    public synchronized void updatePort(int port)
-            throws IOException {
-
-        ApplicationSettingsService service =
-                new ApplicationSettingsService(settingsStore);
+    public synchronized void updatePort(int port) throws IOException {
+        ApplicationSettingsService service = new ApplicationSettingsService(settingsStore);
 
         service.updatePort(port);
     }
@@ -180,19 +117,14 @@ public final class ApplicationService implements AutoCloseable {
         return server.getActiveConfiguration();
     }
 
-    public synchronized boolean isRestartRequired()
-            throws IOException {
-
-        Optional<ApplicationConfiguration> activeConfiguration =
-                server.getActiveConfiguration();
+    public synchronized boolean isRestartRequired() throws IOException {
+        Optional<ApplicationConfiguration> activeConfiguration = server.getActiveConfiguration();
 
         if (activeConfiguration.isEmpty()) {
             return false;
         }
 
-        return !activeConfiguration.get().equals(
-                getConfiguration()
-        );
+        return !activeConfiguration.get().equals(getConfiguration());
     }
 
     @Override
@@ -201,25 +133,20 @@ public final class ApplicationService implements AutoCloseable {
     }
 
     private void initializeConfiguration() throws IOException {
-        boolean projectsMissing = Files.notExists(
-                projectsConfigurationPath,
-                LinkOption.NOFOLLOW_LINKS
-        );
+        boolean projectsMissing = Files.notExists(projectsConfigurationPath, LinkOption.NOFOLLOW_LINKS);
 
-        boolean policyMissing = Files.notExists(
-                policyConfigurationPath,
-                LinkOption.NOFOLLOW_LINKS
-        );
+        boolean policyMissing = Files.notExists(policyConfigurationPath, LinkOption.NOFOLLOW_LINKS);
 
         if (projectsMissing && policyMissing) {
-            ProjectConfiguration projects =
-                    ProjectConfiguration.empty();
+            InitialConfiguration.create(projectsConfigurationPath, policyConfigurationPath);
+        } else if (projectsMissing || policyMissing) {
+            Path missing = projectsMissing ? projectsConfigurationPath : policyConfigurationPath;
 
-            projectStore.save(projects);
-
-            createPolicyStore(projects).save(
-                    PolicyConfiguration.empty()
-            );
+            throw new IOException(
+                    "Incomplete configuration. Missing " + missing
+                            + ". Restore the missing file from a trusted backup. "
+                            + "For an interrupted first launch, move the remaining "
+                            + "configuration aside before starting again.");
         }
 
         ProjectConfiguration projects = projectStore.load();
@@ -227,78 +154,35 @@ public final class ApplicationService implements AutoCloseable {
         createPolicyStore(projects).load();
     }
 
-    private ProjectConfigurationService createProjectService()
-            throws IOException {
-
-        return new ProjectConfigurationService(
-                projectStore,
-                policyConfigurationPath
-        );
+    private ProjectConfigurationService createProjectService() throws IOException {
+        return new ProjectConfigurationService(projectStore, policyConfigurationPath);
     }
 
-    private PolicyConfigurationService createPolicyService(
-            ProjectConfiguration projects
-    ) throws IOException {
-
-        return new PolicyConfigurationService(
-                createPolicyStore(projects)
-        );
+    private PolicyConfigurationService createPolicyService(ProjectConfiguration projects) throws IOException {
+        return new PolicyConfigurationService(createPolicyStore(projects));
     }
 
-    private PolicyConfigurationStore createPolicyStore(
-            ProjectConfiguration projects
-    ) {
-        return PolicyConfigurationStore.forProjectNames(
-                projects.projects().keySet(),
-                policyConfigurationPath
-        );
+    private PolicyConfigurationStore createPolicyStore(ProjectConfiguration projects) {
+        return PolicyConfigurationStore.forProjectNames(projects.projects().keySet(), policyConfigurationPath);
     }
 
-    private static Path prepareConfigurationDirectory(
-            Path configurationDirectory
-    ) throws IOException {
-
-        Objects.requireNonNull(
-                configurationDirectory,
-                "configurationDirectory must not be null"
-        );
+    private static Path prepareConfigurationDirectory(Path configurationDirectory) throws IOException {
+        Objects.requireNonNull(configurationDirectory, "configurationDirectory must not be null");
 
         for (Path component : configurationDirectory) {
             if ("..".equals(component.toString())) {
-                throw new IllegalArgumentException(
-                        "configurationDirectory must not contain '..' segments"
-                );
+                throw new IllegalArgumentException("configurationDirectory must not contain '..' segments");
             }
         }
 
-        Path directory = configurationDirectory
-                .toAbsolutePath()
-                .normalize();
+        Path directory = configurationDirectory.toAbsolutePath().normalize();
 
         if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
-            Path parent = directory.getParent();
+            Path parent = CanonicalPaths.resolveDirectory(directory.getParent());
 
-            if (!parent.toRealPath().equals(parent)) {
-                throw new IOException(
-                        "Unsafe configuration directory redirection detected"
-                );
-            }
-
-            Files.createDirectory(directory);
+            Files.createDirectory(parent.resolve(directory.getFileName()));
         }
 
-        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException(
-                    "Configuration path must be a directory"
-            );
-        }
-
-        if (!directory.toRealPath().equals(directory)) {
-            throw new IOException(
-                    "Unsafe configuration directory redirection detected"
-            );
-        }
-
-        return directory;
+        return CanonicalPaths.resolveDirectory(directory);
     }
 }

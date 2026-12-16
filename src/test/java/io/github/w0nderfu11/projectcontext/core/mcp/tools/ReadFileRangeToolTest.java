@@ -1,22 +1,4 @@
-
 package io.github.w0nderfu11.projectcontext.core.mcp.tools;
-
-import io.github.w0nderfu11.projectcontext.core.services.reading.ReadFileService;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.ReadFileRangeTool;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
-import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
-import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
-import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
-import io.modelcontextprotocol.server.McpServerFeatures;
-import io.modelcontextprotocol.spec.McpSchema;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,32 +6,44 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ReadFileRangeToolTest {
+import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
+import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
+import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
+import io.github.w0nderfu11.projectcontext.core.services.reading.ReadFileService;
+import io.github.w0nderfu11.projectcontext.core.services.reading.ReadLimits;
+import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+class ReadFileRangeToolTest {
     @TempDir
     Path tempDir;
 
     @Test
     void shouldCreateReadFileRangeToolSpecification() throws IOException {
         ReadFileRangeTool readFileRangeTool = tool();
-
-        McpServerFeatures.SyncToolSpecification specification =
-                readFileRangeTool.specification();
+        McpServerFeatures.SyncToolSpecification specification = readFileRangeTool.specification();
 
         assertEquals("read_file_range", specification.tool().name());
         assertEquals("Read File Range", specification.tool().title());
         assertEquals(
-                "Reads a specific line range from a text file in a registered Project Context project (maximum 300 lines and 256 KiB)",
-                specification.tool().description()
-        );
+                "Reads a specific line range from a text file in a registered Project Context project (maximum 262144 bytes, 300 lines and 8388608 scanned bytes per range)",
+                specification.tool().description());
     }
 
     @Test
     void shouldExposeToolAnnotations() throws IOException {
         ReadFileRangeTool readFileRangeTool = tool();
-
-        McpSchema.ToolAnnotations annotations =
-                readFileRangeTool.specification().tool().annotations();
+        McpSchema.ToolAnnotations annotations = readFileRangeTool.specification().tool().annotations();
 
         assertTrue(annotations.readOnlyHint());
         assertFalse(annotations.destructiveHint());
@@ -60,252 +54,173 @@ class ReadFileRangeToolTest {
     @Test
     void shouldExposeInputSchema() throws IOException {
         ReadFileRangeTool readFileRangeTool = tool();
-
-        Map<String, Object> inputSchema =
-                readFileRangeTool.specification().tool().inputSchema();
+        Map<String, Object> inputSchema = readFileRangeTool.specification().tool().inputSchema();
 
         assertEquals("object", inputSchema.get("type"));
-        assertEquals(
-                List.of(
-                        "projectName",
-                        "filePath",
-                        "startLine",
-                        "endLine"
-                ),
-                inputSchema.get("required")
-        );
+        assertEquals(List.of("projectName", "filePath", "startLine", "endLine"), inputSchema.get("required"));
         assertEquals(false, inputSchema.get("additionalProperties"));
 
-        Map<?, ?> properties =
-                (Map<?, ?>) inputSchema.get("properties");
+        Map<?, ?> properties = (Map<?, ?>) inputSchema.get("properties");
 
-        assertEquals(
-                "string",
-                ((Map<?, ?>) properties.get("projectName")).get("type")
-        );
-        assertEquals(
-                "string",
-                ((Map<?, ?>) properties.get("filePath")).get("type")
-        );
-        assertEquals(
-                "integer",
-                ((Map<?, ?>) properties.get("startLine")).get("type")
-        );
-        assertEquals(
-                "integer",
-                ((Map<?, ?>) properties.get("endLine")).get("type")
-        );
-        assertEquals(
-                1,
-                ((Map<?, ?>) properties.get("startLine")).get("minimum")
-        );
-        assertEquals(
-                1,
-                ((Map<?, ?>) properties.get("endLine")).get("minimum")
-        );
+        assertEquals("string", ((Map<?, ?>) properties.get("projectName")).get("type"));
+        assertEquals("string", ((Map<?, ?>) properties.get("filePath")).get("type"));
+        assertEquals("integer", ((Map<?, ?>) properties.get("startLine")).get("type"));
+        assertEquals("integer", ((Map<?, ?>) properties.get("endLine")).get("type"));
+        assertEquals(1, ((Map<?, ?>) properties.get("startLine")).get("minimum"));
+        assertEquals(1, ((Map<?, ?>) properties.get("endLine")).get("minimum"));
     }
 
     @Test
     void shouldExposeOutputSchema() throws IOException {
         ReadFileRangeTool readFileRangeTool = tool();
-
-        Map<String, Object> outputSchema =
-                readFileRangeTool.specification().tool().outputSchema();
+        Map<String, Object> outputSchema = readFileRangeTool.specification().tool().outputSchema();
 
         assertEquals("object", outputSchema.get("type"));
-        assertEquals(
-                Map.of(
-                        "content",
-                        Map.of("type", "string")
-                ),
-                outputSchema.get("properties")
-        );
-        assertEquals(
-                List.of("content"),
-                outputSchema.get("required")
-        );
+        assertEquals(Map.of("content", Map.of("type", "string")), outputSchema.get("properties"));
+        assertEquals(List.of("content"), outputSchema.get("required"));
         assertEquals(false, outputSchema.get("additionalProperties"));
     }
 
     @Test
     void shouldExposePublicVisibility() throws IOException {
         ReadFileRangeTool readFileRangeTool = tool();
-
-        Map<String, Object> meta =
-                readFileRangeTool.specification().tool().meta();
+        Map<String, Object> meta = readFileRangeTool.specification().tool().meta();
 
         assertEquals("public", meta.get("openai/visibility"));
     }
 
     @Test
     void shouldRejectNullReadFileService() {
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> new ReadFileRangeTool(null)
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class, () -> new ReadFileRangeTool(null));
 
-        assertEquals(
-                "readFileService must not be null",
-                exception.getMessage()
-        );
+        assertEquals("readFileService must not be null", exception.getMessage());
     }
 
     @Test
     void shouldReturnRequestedLineRange() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("Example.java"),
-                "first\nsecond\nthird\nfourth"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond\nthird\nfourth");
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 2,
-                        "endLine", 3
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 2, "endLine", 3));
 
-        McpSchema.TextContent content =
-                (McpSchema.TextContent) result.content().getFirst();
+        McpSchema.TextContent content = (McpSchema.TextContent) result.content().getFirst();
 
         assertEquals("second\nthird", content.text());
-        assertEquals(
-                Map.of("content", "second\nthird"),
-                result.structuredContent()
-        );
+        assertEquals(Map.of("content", "second\nthird"), result.structuredContent());
         assertFalse(result.isError());
     }
 
     @Test
     void shouldReturnSingleLine() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("Example.java"),
-                "first\nsecond\nthird"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond\nthird");
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 2,
-                        "endLine", 2
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 2, "endLine", 2));
 
-        assertEquals(
-                Map.of("content", "second"),
-                result.structuredContent()
-        );
+        assertEquals(Map.of("content", "second"), result.structuredContent());
         assertFalse(result.isError());
     }
 
     @Test
     void shouldReturnAvailableLinesBeyondEndOfFile() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("Example.java"),
-                "first\nsecond\nthird"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond\nthird");
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 2,
-                        "endLine", 100
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 2, "endLine", 100));
 
-        assertEquals(
-                Map.of("content", "second\nthird"),
-                result.structuredContent()
-        );
+        assertEquals(Map.of("content", "second\nthird"), result.structuredContent());
         assertFalse(result.isError());
     }
 
     @Test
     void shouldReturnEmptyContentBeyondFileLength() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("Example.java"),
-                "first\nsecond"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond");
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 10,
-                        "endLine", 20
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 10, "endLine", 20));
 
-        assertEquals(
-                Map.of("content", ""),
-                result.structuredContent()
-        );
+        assertEquals(Map.of("content", ""), result.structuredContent());
         assertFalse(result.isError());
     }
 
     @Test
     void shouldAcceptLongLineArguments() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("Example.java"),
-                "first\nsecond\nthird"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond\nthird");
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 2L,
-                        "endLine", 3L
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 2L, "endLine", 3L));
 
-        assertEquals(
-                Map.of("content", "second\nthird"),
-                result.structuredContent()
-        );
+        assertEquals(Map.of("content", "second\nthird"), result.structuredContent());
         assertFalse(result.isError());
     }
 
     @Test
-    void shouldReturnErrorForBlankProjectName() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
-        ReadFileRangeTool readFileRangeTool = tool();
+    void shouldAcceptWholeNumberLineArguments() throws IOException {
+        Path file = Files.writeString(tempDir.toRealPath().resolve("Example.java"), "first\nsecond");
 
         McpSchema.CallToolResult result = call(
-                readFileRangeTool,
+                tool(),
                 Map.of(
-                        "projectName", " ",
+                        "projectName", "project",
                         "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 10
-                )
-        );
+                        "startLine", 1.0,
+                        "endLine", new BigDecimal("1e0")));
 
-        assertError(
-                result,
-                "argument must be a non-blank string: projectName"
-        );
+        assertFalse(result.isError());
+        assertEquals(Map.of("content", "first"), result.structuredContent());
+    }
+
+    @Test
+    void shouldValidateLineRangeAtIntegerBounds() throws IOException {
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
+
+        McpSchema.CallToolResult result = call(
+                tool(),
+                Map.of(
+                        "projectName", "project",
+                        "filePath", file.toString(),
+                        "startLine", (long) Integer.MIN_VALUE,
+                        "endLine", (long) Integer.MAX_VALUE));
+
+        assertError(result, "invalid line range: startLine=-2147483648, endLine=2147483647");
+    }
+
+    @Test
+    void shouldRejectInvalidStartLineValues() throws IOException {
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
+        ReadFileRangeTool readFileRangeTool = tool();
+        Map<String, Object> arguments = new HashMap<>();
+        arguments.put("projectName", "project");
+        arguments.put("filePath", file.toString());
+        arguments.put("endLine", 2);
+
+        Object[] invalidValues = {
+                null, true, 1.5,
+                new BigDecimal("1.00000000000000001"),
+                (long) Integer.MIN_VALUE - 1
+        };
+
+        for (Object value : invalidValues) {
+            arguments.put("startLine", value);
+
+            assertError(call(readFileRangeTool, arguments), "argument must be a 32-bit integer: startLine");
+        }
+    }
+
+    @Test
+    void shouldReturnErrorForBlankProjectName() throws IOException {
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
+        ReadFileRangeTool readFileRangeTool = tool();
+
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", " ", "filePath", file.toString(), "startLine", 1, "endLine", 10));
+
+        assertError(result, "argument must be a non-blank string: projectName");
     }
 
     @Test
@@ -313,98 +228,47 @@ class ReadFileRangeToolTest {
         ReadFileRangeTool readFileRangeTool = tool();
 
         McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", " ",
-                        "startLine", 1,
-                        "endLine", 10
-                )
-        );
+                readFileRangeTool, Map.of("projectName", "project", "filePath", " ", "startLine", 1, "endLine", 10));
 
-        assertError(
-                result,
-                "argument must be a non-blank string: filePath"
-        );
+        assertError(result, "argument must be a non-blank string: filePath");
     }
 
     @Test
     void shouldReturnErrorForMissingStartLine() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
         McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "endLine", 10
-                )
-        );
+                readFileRangeTool, Map.of("projectName", "project", "filePath", file.toString(), "endLine", 10));
 
-        assertError(
-                result,
-                "argument must be a 32-bit integer: startLine"
-        );
+        assertError(result, "argument must be a 32-bit integer: startLine");
     }
 
     @Test
     void shouldReturnErrorForInvalidStartLineType() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", "1",
-                        "endLine", 10
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", "1", "endLine", 10));
 
-        assertError(
-                result,
-                "argument must be a 32-bit integer: startLine"
-        );
+        assertError(result, "argument must be a 32-bit integer: startLine");
     }
 
     @Test
     void shouldReturnErrorForInvalidEndLineType() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 10.5
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 1, "endLine", 10.5));
 
-        assertError(
-                result,
-                "argument must be a 32-bit integer: endLine"
-        );
+        assertError(result, "argument must be a 32-bit integer: endLine");
     }
 
     @Test
     void shouldRejectIntegerOutsideSupportedRange() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
         McpSchema.CallToolResult result = call(
@@ -413,149 +277,68 @@ class ReadFileRangeToolTest {
                         "projectName", "project",
                         "filePath", file.toString(),
                         "startLine", 1,
-                        "endLine", (long) Integer.MAX_VALUE + 1
-                )
-        );
+                        "endLine", (long) Integer.MAX_VALUE + 1));
 
-        assertError(
-                result,
-                "argument must be a 32-bit integer: endLine"
-        );
+        assertError(result, "argument must be a 32-bit integer: endLine");
     }
 
     @Test
     void shouldReturnErrorForInvalidLineRange() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 10,
-                        "endLine", 5
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 10, "endLine", 5));
 
-        assertError(
-                result,
-                "invalid line range: startLine=10, endLine=5"
-        );
+        assertError(result, "invalid line range: startLine=10, endLine=5");
     }
 
     @Test
     void shouldReturnErrorForExceedingLineLimit() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 301
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 1, "endLine", 301));
 
-        assertError(
-                result,
-                "line range exceeds maximum allowed lines: 300"
-        );
+        assertError(result, "line range exceeds maximum allowed lines: 300");
     }
 
     @Test
     void shouldReturnErrorForExceedingResultSize() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("large.txt"),
-                "a".repeat(256 * 1024 + 1)
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("large.txt"), "a".repeat(256 * 1024 + 1));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 1
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 1, "endLine", 1));
 
-        assertError(
-                result,
-                "file range exceeds maximum allowed size: 262144 bytes"
-        );
+        assertError(result, "file range exceeds maximum allowed size: 262144 bytes");
     }
 
     @Test
     void shouldHidePathForUnregisteredProject() throws IOException {
-        Path file = Files.createFile(
-                tempDir.toRealPath().resolve("Example.java")
-        );
-
+        Path file = Files.createFile(tempDir.toRealPath().resolve("Example.java"));
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "unknown",
-                        "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 10
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "unknown", "filePath", file.toString(), "startLine", 1, "endLine", 10));
 
-        assertError(
-                result,
-                "Unable to read the requested file range"
-        );
+        assertError(result, "Unable to read the requested file range");
     }
 
     @Test
     void shouldHidePathOutsideProjectRoot() throws IOException {
-        Path project = Files.createDirectory(
-                tempDir.toRealPath().resolve("project")
-        );
+        Path project = Files.createDirectory(tempDir.toRealPath().resolve("project"));
+        Path outsideFile = Files.createFile(tempDir.toRealPath().resolve("secret.txt"));
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", project));
+        ReadFileRangeTool readFileRangeTool = new ReadFileRangeTool(new ReadFileService(registry));
 
-        Path outsideFile = Files.createFile(
-                tempDir.toRealPath().resolve("secret.txt")
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", outsideFile.toString(), "startLine", 1, "endLine", 10));
 
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", project)
-        );
+        assertError(result, "Unable to read the requested file range");
 
-        ReadFileRangeTool readFileRangeTool =
-                new ReadFileRangeTool(
-                        new ReadFileService(registry)
-                );
-
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", outsideFile.toString(),
-                        "startLine", 1,
-                        "endLine", 10
-                )
-        );
-
-        assertError(
-                result,
-                "Unable to read the requested file range"
-        );
-
-        McpSchema.TextContent content =
-                (McpSchema.TextContent) result.content().getFirst();
+        McpSchema.TextContent content = (McpSchema.TextContent) result.content().getFirst();
 
         assertFalse(content.text().contains(outsideFile.toString()));
     }
@@ -563,107 +346,68 @@ class ReadFileRangeToolTest {
     @Test
     void shouldHidePathForMissingFile() throws IOException {
         Path missingFile = tempDir.toRealPath().resolve("missing.txt");
-
         ReadFileRangeTool readFileRangeTool = tool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", missingFile.toString(),
-                        "startLine", 1,
-                        "endLine", 10
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", missingFile.toString(), "startLine", 1, "endLine", 10));
 
-        assertError(
-                result,
-                "Unable to read the requested file range"
-        );
+        assertError(result, "Unable to read the requested file range");
     }
 
     @Test
     void shouldReturnProjectFilePathAccessDeniedMessage() throws IOException {
-        Path file = Files.writeString(
-                tempDir.toRealPath().resolve("blocked.java"),
-                "excluded content"
-        );
-
+        Path file = Files.writeString(tempDir.toRealPath().resolve("blocked.java"), "excluded content");
         ReadFileRangeTool readFileRangeTool = getReadFileRangeTool();
 
-        McpSchema.CallToolResult result = call(
-                readFileRangeTool,
-                Map.of(
-                        "projectName", "project",
-                        "filePath", file.toString(),
-                        "startLine", 1,
-                        "endLine", 5
-                )
-        );
+        McpSchema.CallToolResult result = call(readFileRangeTool,
+                Map.of("projectName", "project", "filePath", file.toString(), "startLine", 1, "endLine", 5));
 
-        assertError(
-                result,
-                "Access denied by PROJECT FILE_PATH rule: blocked.java"
-        );
+        assertError(result, "Access denied by PROJECT FILE_PATH rule: blocked.java");
         assertEquals(1, result.content().size());
         assertNull(result.structuredContent());
     }
 
     private ReadFileRangeTool getReadFileRangeTool() throws IOException {
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", tempDir)
-        );
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("blocked.java"),
-                List.of()
-        );
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", tempDir));
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of("blocked.java"), List.of());
         ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
-                registry,
-                new PolicyConfiguration(
-                        PolicyRules.empty(),
-                        Map.of("project", rules)
-                )
-        );
-        return new ReadFileRangeTool(
-                new ReadFileService(
-                        registry,
-                        accessPolicy
-                )
-        );
+                registry, new PolicyConfiguration(PolicyRules.empty(), Map.of("project", rules)));
+        return new ReadFileRangeTool(new ReadFileService(registry, accessPolicy));
+    }
+
+    @Test
+    void shouldReportScanLimitWithoutExposingPath() throws IOException {
+        Path root = tempDir.toRealPath();
+        Path file = Files.writeString(root.resolve("private.txt"), "12345");
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", root));
+        ReadFileService service = new ReadFileService(registry,
+                new ProjectAccessPolicy(registry, PolicyConfiguration.empty()), new ReadLimits(100, 50, 3, 4, 2));
+
+        ReadFileRangeTool tool = new ReadFileRangeTool(service);
+
+        assertTrue(tool.specification().tool().description().contains("4 scanned bytes"));
+
+        assertError(
+                call(tool, Map.of("projectName", "project", "filePath", file.toString(), "startLine", 1, "endLine", 1)),
+                "file range exceeds maximum scan of 4 bytes");
     }
 
     private ReadFileRangeTool tool() throws IOException {
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", tempDir)
-        );
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", tempDir));
 
-        return new ReadFileRangeTool(
-                new ReadFileService(registry)
-        );
+        return new ReadFileRangeTool(new ReadFileService(registry));
     }
 
-    private static McpSchema.CallToolResult call(
-            ReadFileRangeTool readFileRangeTool,
-            Map<String, Object> arguments
-    ) {
-        McpSchema.CallToolRequest request =
-                McpSchema.CallToolRequest.builder("read_file_range")
-                        .arguments(arguments)
-                        .build();
+    private static McpSchema.CallToolResult call(ReadFileRangeTool readFileRangeTool, Map<String, Object> arguments) {
+        McpSchema.CallToolRequest request = McpSchema.CallToolRequest.builder("read_file_range")
+                .arguments(arguments)
+                .build();
 
-        return readFileRangeTool.specification()
-                .callHandler()
-                .apply(null, request);
+        return readFileRangeTool.specification().callHandler().apply(null, request);
     }
 
-    private static void assertError(
-            McpSchema.CallToolResult result,
-            String expectedMessage
-    ) {
-        McpSchema.TextContent content =
-                (McpSchema.TextContent) result.content().getFirst();
+    private static void assertError(McpSchema.CallToolResult result, String expectedMessage) {
+        McpSchema.TextContent content = (McpSchema.TextContent) result.content().getFirst();
 
         assertEquals(expectedMessage, content.text());
         assertTrue(result.isError());

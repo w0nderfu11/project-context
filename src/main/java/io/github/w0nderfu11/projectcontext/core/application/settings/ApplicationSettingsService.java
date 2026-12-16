@@ -5,18 +5,11 @@ import java.nio.file.NoSuchFileException;
 import java.util.Objects;
 
 public final class ApplicationSettingsService {
-
     private final ApplicationSettingsStore store;
     private ApplicationSettings settings;
 
-    public ApplicationSettingsService(
-            ApplicationSettingsStore store
-    ) throws IOException {
-        this.store = Objects.requireNonNull(
-                store,
-                "store must not be null"
-        );
-
+    public ApplicationSettingsService(ApplicationSettingsStore store) throws IOException {
+        this.store = Objects.requireNonNull(store, "store must not be null");
         this.settings = loadSettings();
     }
 
@@ -24,25 +17,18 @@ public final class ApplicationSettingsService {
         return settings;
     }
 
-    public synchronized void updatePort(int port)
-            throws IOException {
-
-        ApplicationSettings proposedSettings =
-                new ApplicationSettings(port);
+    public synchronized void updatePort(int port) throws IOException {
+        ApplicationSettings proposedSettings = new ApplicationSettings(port);
 
         store.save(proposedSettings);
         settings = proposedSettings;
     }
 
-    private ApplicationSettings loadSettings()
-            throws IOException {
-
+    private ApplicationSettings loadSettings() throws IOException {
         try {
             return store.load();
-
         } catch (NoSuchFileException e) {
-            ApplicationSettings defaultSettings =
-                    ApplicationSettings.defaults();
+            ApplicationSettings defaultSettings = ApplicationSettings.defaults();
 
             store.save(defaultSettings);
             return defaultSettings;

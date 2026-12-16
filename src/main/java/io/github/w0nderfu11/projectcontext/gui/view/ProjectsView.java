@@ -1,5 +1,6 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import java.util.Map;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.ListChangeListener;
@@ -15,43 +16,31 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.SVGPath;
 
-import java.util.Map;
-
 public final class ProjectsView extends VBox {
-
-    private final TableView<Map.Entry<String, String>> table =
-            new TableView<>();
+    private final TableView<Map.Entry<String, String>> table = new TableView<>();
 
     private final Button addButton = new Button("Add Project");
     private final Button removeButton = new Button("Remove");
     private final Button refreshButton = new Button("Refresh");
 
     private final Label summary = new Label();
-    private final Label placeholder =
-            new Label("No registered projects");
+    private final Label placeholder = new Label("No registered projects");
 
-    private final ProgressIndicator loader =
-            new ProgressIndicator();
+    private final ProgressIndicator loader = new ProgressIndicator();
 
     private Button loadingButton;
     private boolean busy;
+    private boolean configurationInvalid;
 
     public ProjectsView() {
-        getStyleClass().addAll(
-                "page-content",
-                "projects-view"
-        );
+        getStyleClass().addAll("page-content", "projects-view");
 
         setSpacing(14);
 
         configureTable();
         configureControls();
 
-        getChildren().addAll(
-                createHeader(),
-                table,
-                summary
-        );
+        getChildren().addAll(createHeader(), table, summary);
 
         VBox.setVgrow(table, Priority.ALWAYS);
     }
@@ -64,25 +53,14 @@ public final class ProjectsView extends VBox {
         description.getStyleClass().add("page-description");
 
         VBox heading = new VBox(4, title, description);
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox actions = new HBox(
-                8,
-                addButton,
-                removeButton,
-                refreshButton
-        );
+        HBox actions = new HBox(8, addButton, removeButton, refreshButton);
 
         actions.setAlignment(Pos.CENTER_RIGHT);
 
-        HBox header = new HBox(
-                12,
-                heading,
-                spacer,
-                actions
-        );
+        HBox header = new HBox(12, heading, spacer, actions);
 
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -93,31 +71,19 @@ public final class ProjectsView extends VBox {
         table.getStyleClass().add("projects-table");
         table.setPlaceholder(placeholder);
 
-        table.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
-        );
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-        TableColumn<Map.Entry<String, String>, String> nameColumn =
-                new TableColumn<>("Project name");
+        TableColumn<Map.Entry<String, String>, String> nameColumn = new TableColumn<>("Project name");
 
-        nameColumn.setCellValueFactory(cell ->
-                new ReadOnlyStringWrapper(
-                        cell.getValue().getKey()
-                )
-        );
+        nameColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getKey()));
 
         nameColumn.setMinWidth(150);
         nameColumn.setPrefWidth(200);
         nameColumn.setReorderable(false);
 
-        TableColumn<Map.Entry<String, String>, String> pathColumn =
-                new TableColumn<>("Root directory");
+        TableColumn<Map.Entry<String, String>, String> pathColumn = new TableColumn<>("Root directory");
 
-        pathColumn.setCellValueFactory(cell ->
-                new ReadOnlyStringWrapper(
-                        cell.getValue().getValue()
-                )
-        );
+        pathColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getValue()));
 
         pathColumn.setMinWidth(250);
         pathColumn.setReorderable(false);
@@ -128,10 +94,7 @@ public final class ProjectsView extends VBox {
 
         table.getSelectionModel()
                 .selectedItemProperty()
-                .addListener(
-                        (observable, oldValue, newValue) ->
-                                updateControls()
-                );
+                .addListener((observable, oldValue, newValue) -> updateControls());
     }
 
     private void configureControls() {
@@ -139,21 +102,12 @@ public final class ProjectsView extends VBox {
         removeButton.getStyleClass().add("remove-project-button");
         refreshButton.getStyleClass().add("refresh-button");
 
-        addButton.setGraphic(createIcon(
-                "M 8 2 V 14 M 2 8 H 14"
-        ));
+        addButton.setGraphic(createIcon("M 8 2 V 14 M 2 8 H 14"));
 
         removeButton.setGraphic(createIcon(
-                "M 2 4 H 14 "
-                        + "M 6 4 V 2 H 10 V 4 "
-                        + "M 4 4 L 5 14 H 11 L 12 4 "
-                        + "M 7 7 V 11 M 9 7 V 11"
-        ));
+                "M 2 4 H 14 " + "M 6 4 V 2 H 10 V 4 " + "M 4 4 L 5 14 H 11 L 12 4 " + "M 7 7 V 11 M 9 7 V 11"));
 
-        refreshButton.setGraphic(createIcon(
-                "M 14 2 V 6 H 10 "
-                        + "M 14 6 A 6 6 0 1 0 14 10"
-        ));
+        refreshButton.setGraphic(createIcon("M 14 2 V 6 H 10 " + "M 14 6 A 6 6 0 1 0 14 10"));
 
         summary.getStyleClass().add("projects-summary");
         placeholder.getStyleClass().add("projects-placeholder");
@@ -169,32 +123,24 @@ public final class ProjectsView extends VBox {
         updateControls();
     }
 
-    private void configureSorting(
-            TableColumn<Map.Entry<String, String>, String> defaultColumn
-    ) {
-        table.getSortOrder().addListener(
-                (ListChangeListener<TableColumn<Map.Entry<String, String>, ?>>)
-                        change -> {
-                            while (change.next()) {
-                                if (!change.wasRemoved()
-                                        || !table.getSortOrder().isEmpty()) {
-                                    continue;
-                                }
+    private void configureSorting(TableColumn<Map.Entry<String, String>, String> defaultColumn) {
+        table.getSortOrder().addListener((ListChangeListener<TableColumn<Map.Entry<String, String>, ?>>) change -> {
+            while (change.next()) {
+                if (!change.wasRemoved() || !table.getSortOrder().isEmpty()) {
+                    continue;
+                }
 
-                                var column = change.getRemoved().getFirst();
+                var column = change.getRemoved().getFirst();
 
-                                Platform.runLater(() -> {
-                                    if (table.getSortOrder().isEmpty()) {
-                                        column.setSortType(
-                                                TableColumn.SortType.ASCENDING
-                                        );
+                Platform.runLater(() -> {
+                    if (table.getSortOrder().isEmpty()) {
+                        column.setSortType(TableColumn.SortType.ASCENDING);
 
-                                        table.getSortOrder().add(column);
-                                    }
-                                });
-                            }
-                        }
-        );
+                        table.getSortOrder().add(column);
+                    }
+                });
+            }
+        });
 
         defaultColumn.setSortType(TableColumn.SortType.ASCENDING);
         table.getSortOrder().add(defaultColumn);
@@ -209,11 +155,7 @@ public final class ProjectsView extends VBox {
         return icon;
     }
 
-    public void setActions(
-            Runnable addAction,
-            Runnable removeAction,
-            Runnable refreshAction
-    ) {
+    public void setActions(Runnable addAction, Runnable removeAction, Runnable refreshAction) {
         addButton.setOnAction(event -> addAction.run());
         removeButton.setOnAction(event -> removeAction.run());
         refreshButton.setOnAction(event -> refreshAction.run());
@@ -230,12 +172,19 @@ public final class ProjectsView extends VBox {
     }
 
     private void updateControls() {
-        addButton.setDisable(busy);
+        addButton.setDisable(busy || configurationInvalid);
         refreshButton.setDisable(busy);
 
-        removeButton.setDisable(
-                busy || getSelectedProject() == null
-        );
+        removeButton.setDisable(busy || configurationInvalid || getSelectedProject() == null);
+    }
+
+    public void invalidateConfiguration() {
+        configurationInvalid = true;
+
+        table.getSelectionModel().clearSelection();
+        table.getItems().clear();
+
+        updateControls();
     }
 
     public void showLoading() {
@@ -266,6 +215,7 @@ public final class ProjectsView extends VBox {
 
     public void showProjects(Map<String, String> projects) {
         Map.Entry<String, String> selected = getSelectedProject();
+        configurationInvalid = false;
 
         table.getItems().setAll(projects.entrySet());
         table.sort();
@@ -284,9 +234,7 @@ public final class ProjectsView extends VBox {
         placeholder.setText("No registered projects");
 
         summary.getStyleClass().remove("projects-error");
-        summary.setText(
-                "Registered projects: " + projects.size()
-        );
+        summary.setText("Registered projects: " + projects.size());
 
         clearLoader();
         updateControls();
@@ -312,21 +260,12 @@ public final class ProjectsView extends VBox {
         loadingButton.getStyleClass().remove("operation-active");
 
         if (loadingButton == addButton) {
-            addButton.setGraphic(createIcon(
-                    "M 8 2 V 14 M 2 8 H 14"
-            ));
+            addButton.setGraphic(createIcon("M 8 2 V 14 M 2 8 H 14"));
         } else if (loadingButton == removeButton) {
             removeButton.setGraphic(createIcon(
-                    "M 2 4 H 14 "
-                            + "M 6 4 V 2 H 10 V 4 "
-                            + "M 4 4 L 5 14 H 11 L 12 4 "
-                            + "M 7 7 V 11 M 9 7 V 11"
-            ));
+                    "M 2 4 H 14 " + "M 6 4 V 2 H 10 V 4 " + "M 4 4 L 5 14 H 11 L 12 4 " + "M 7 7 V 11 M 9 7 V 11"));
         } else {
-            refreshButton.setGraphic(createIcon(
-                    "M 14 2 V 6 H 10 "
-                            + "M 14 6 A 6 6 0 1 0 14 10"
-            ));
+            refreshButton.setGraphic(createIcon("M 14 2 V 6 H 10 " + "M 14 6 A 6 6 0 1 0 14 10"));
         }
 
         loadingButton = null;

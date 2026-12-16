@@ -14,7 +14,6 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 
 public final class StatusBar extends HBox {
-
     private final Circle serverIndicator = new Circle(4);
     private final Label serverStatus = new Label();
 
@@ -30,17 +29,9 @@ public final class StatusBar extends HBox {
         Label version = new Label("v" + applicationVersion);
         version.getStyleClass().add("application-version");
 
-        Separator separator = new Separator(
-                Orientation.VERTICAL
-        );
+        Separator separator = new Separator(Orientation.VERTICAL);
 
-        getChildren().addAll(
-                createServerStatus(),
-                spacer,
-                createAccessIndicator(),
-                separator,
-                version
-        );
+        getChildren().addAll(createServerStatus(), spacer, createAccessIndicator(), separator, version);
 
         render(ServerState.STOPPED, null);
     }
@@ -49,11 +40,7 @@ public final class StatusBar extends HBox {
         serverIndicator.getStyleClass().add("server-indicator");
         serverStatus.getStyleClass().add("server-status");
 
-        HBox status = new HBox(
-                8,
-                serverIndicator,
-                serverStatus
-        );
+        HBox status = new HBox(8, serverIndicator, serverStatus);
 
         status.setAlignment(Pos.CENTER_LEFT);
 
@@ -64,11 +51,7 @@ public final class StatusBar extends HBox {
         SVGPath shield = new SVGPath();
 
         shield.setContent(
-                "M 8 1 L 14 4 V 9 "
-                        + "C 14 12 11 15 8 17 "
-                        + "C 5 15 2 12 2 9 V 4 Z "
-                        + "M 5 9 L 7 11 L 11 7"
-        );
+                "M 8 1 L 14 4 V 9 " + "C 14 12 11 15 8 17 " + "C 5 15 2 12 2 9 V 4 Z " + "M 5 9 L 7 11 L 11 7");
 
         shield.getStyleClass().add("access-mode-icon");
 
@@ -76,22 +59,13 @@ public final class StatusBar extends HBox {
 
         accessMode.getStyleClass().add("access-mode");
 
-        accessMode.setTooltip(new Tooltip(
-                "MCP clients have read-only access to registered projects."
-        ));
+        accessMode.setTooltip(new Tooltip("MCP clients have read-only access to registered projects."));
 
         return accessMode;
     }
 
-    public void render(
-            ServerState state,
-            Operation operation
-    ) {
-        getStyleClass().removeAll(
-                "server-running",
-                "server-failed",
-                "server-transition"
-        );
+    public void render(ServerState state, Operation operation) {
+        getStyleClass().removeAll("server-running", "server-failed", "server-transition");
 
         if (operation != null) {
             getStyleClass().add("server-transition");

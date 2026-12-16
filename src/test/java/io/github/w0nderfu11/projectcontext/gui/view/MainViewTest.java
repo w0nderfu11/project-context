@@ -1,9 +1,21 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import io.github.w0nderfu11.projectcontext.core.application.ApplicationService;
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.service.BackgroundOperationService;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Tab;
@@ -15,18 +27,9 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
-
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class MainViewTest {
-
     @TempDir
     Path tempDir;
 
@@ -35,10 +38,7 @@ class MainViewTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        applicationService = new ApplicationService(
-                tempDir.toRealPath().resolve("config")
-        );
-
+        applicationService = new ApplicationService(tempDir.toRealPath().resolve("config"));
         backgroundService = new BackgroundOperationService();
     }
 
@@ -48,10 +48,7 @@ class MainViewTest {
             if (backgroundService != null) {
                 backgroundService.shutdown();
 
-                assertTrue(backgroundService.awaitTermination(
-                        5,
-                        TimeUnit.SECONDS
-                ));
+                assertTrue(backgroundService.awaitTermination(5, TimeUnit.SECONDS));
             }
         } finally {
             if (applicationService != null) {
@@ -61,9 +58,7 @@ class MainViewTest {
     }
 
     @Test
-    void shouldCreateMainLayoutWithoutStartingServer()
-            throws Exception {
-
+    void shouldCreateMainLayoutWithoutStartingServer() throws Exception {
         runOnFxThread(() -> {
             MainView view = createMainView();
 
@@ -71,10 +66,7 @@ class MainViewTest {
             assertInstanceOf(TabPane.class, view.getCenter());
             assertInstanceOf(StatusBar.class, view.getBottom());
 
-            assertEquals(
-                    ServerState.STOPPED,
-                    applicationService.getServerState()
-            );
+            assertEquals(ServerState.STOPPED, applicationService.getServerState());
 
             return null;
         });
@@ -91,20 +83,8 @@ class MainViewTest {
                     .map(Tab::getText)
                     .toList();
 
-            assertEquals(
-                    List.of(
-                            "Projects",
-                            "Access Policy",
-                            "Settings",
-                            "About"
-                    ),
-                    names
-            );
-
-            assertEquals(
-                    TabPane.TabClosingPolicy.UNAVAILABLE,
-                    navigation.getTabClosingPolicy()
-            );
+            assertEquals(List.of("Projects", "Access Policy", "Settings", "About"), names);
+            assertEquals(TabPane.TabClosingPolicy.UNAVAILABLE, navigation.getTabClosingPolicy());
 
             for (Tab tab : navigation.getTabs()) {
                 assertNotNull(tab.getContent());
@@ -120,41 +100,25 @@ class MainViewTest {
             MainView view = createMainView();
             TabPane navigation = navigation(view);
 
-            assertEquals(
-                    0,
-                    navigation.getSelectionModel().getSelectedIndex()
-            );
-
-            assertEquals(
-                    "Projects",
-                    navigation.getSelectionModel()
-                            .getSelectedItem()
-                            .getText()
-            );
+            assertEquals(0, navigation.getSelectionModel().getSelectedIndex());
+            assertEquals("Projects", navigation.getSelectionModel().getSelectedItem().getText());
 
             return null;
         });
     }
 
     @Test
-    void shouldPreserveMainPanelsWhenSwitchingTabs()
-            throws Exception {
-
+    void shouldPreserveMainPanelsWhenSwitchingTabs() throws Exception {
         runOnFxThread(() -> {
             MainView view = createMainView();
             TabPane navigation = navigation(view);
-
             Node serverPanel = view.getTop();
             Node statusBar = view.getBottom();
 
             for (Tab tab : navigation.getTabs()) {
                 navigation.getSelectionModel().select(tab);
 
-                assertSame(
-                        tab,
-                        navigation.getSelectionModel().getSelectedItem()
-                );
-
+                assertSame(tab, navigation.getSelectionModel().getSelectedItem());
                 assertSame(serverPanel, view.getTop());
                 assertSame(statusBar, view.getBottom());
                 assertSame(navigation, view.getCenter());
@@ -168,66 +132,37 @@ class MainViewTest {
     }
 
     @Test
-    void shouldIntegrateAboutViewWithApplicationVersionAndLinkHandler()
-            throws Exception {
-
+    void shouldIntegrateAboutViewWithApplicationVersionAndLinkHandler() throws Exception {
         runOnFxThread(() -> {
             List<String> openedUrls = new ArrayList<>();
-
-            MainView view = new MainView(
-                    applicationService,
-                    backgroundService,
-                    "2.3.4",
-                    openedUrls::add
-            );
-
+            MainView view = new MainView(applicationService, backgroundService, "2.3.4", openedUrls::add);
             TabPane navigation = navigation(view);
-
             Tab aboutTab = navigation.getTabs().get(3);
 
             navigation.getSelectionModel().select(aboutTab);
 
-            AboutView aboutView = assertInstanceOf(
-                    AboutView.class,
-                    aboutTab.getContent()
-            );
+            AboutView aboutView = assertInstanceOf(AboutView.class, aboutTab.getContent());
 
-            var scrollPane = (javafx.scene.control.ScrollPane)
-                    aboutView.lookup(".about-scroll-pane");
+            var scrollPane = (javafx.scene.control.ScrollPane) aboutView.lookup(".about-scroll-pane");
 
             var content = scrollPane.getContent();
 
-            var version = (javafx.scene.control.Label)
-                    content.lookup(".about-version");
+            var version = (javafx.scene.control.Label) content.lookup(".about-version");
 
-            assertEquals(
-                    "Version 2.3.4 · MIT License",
-                    version.getText()
-            );
+            assertEquals("Version 2.3.4 · MIT License", version.getText());
 
             Hyperlink repositoryLink = content
                     .lookupAll(".about-link")
                     .stream()
                     .map(Hyperlink.class::cast)
-                    .filter(link ->
-                            "GitHub repository".equals(link.getText())
-                    )
+                    .filter(link -> "GitHub repository".equals(link.getText()))
                     .findFirst()
                     .orElseThrow();
 
             repositoryLink.fire();
 
-            assertEquals(
-                    List.of(
-                            "https://github.com/w0nderfu11/project-context"
-                    ),
-                    openedUrls
-            );
-
-            assertEquals(
-                    ServerState.STOPPED,
-                    applicationService.getServerState()
-            );
+            assertEquals(List.of("https://github.com/w0nderfu11/project-context"), openedUrls);
+            assertEquals(ServerState.STOPPED, applicationService.getServerState());
 
             return null;
         });
@@ -235,11 +170,7 @@ class MainViewTest {
 
     private MainView createMainView() {
         return new MainView(
-                applicationService,
-                backgroundService,
-                "1.0.0",
-                url -> fail("Unexpected external link: " + url)
-        );
+                applicationService, backgroundService, "1.0.0", url -> fail("Unexpected external link: " + url));
     }
 
     private static TabPane navigation(MainView view) {

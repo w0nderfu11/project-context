@@ -20,7 +20,6 @@ import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 
 public final class ServerPanel extends VBox {
-
     private final Circle stateIndicator = new Circle(4);
     private final Label serverState = new Label("STOPPED");
     private final TextField endpointField = new TextField();
@@ -30,8 +29,7 @@ public final class ServerPanel extends VBox {
     private final Button stopButton = new Button("Stop");
     private final Button restartButton = new Button("Restart");
 
-    private final Label restartNotice =
-            new Label("Restart required");
+    private final Label restartNotice = new Label("Restart required");
 
     private Button loadingButton;
     private Node originalGraphic;
@@ -44,11 +42,7 @@ public final class ServerPanel extends VBox {
         configureControls();
         configureRestartNotice();
 
-        getChildren().addAll(
-                createHeader(),
-                createEndpointSection(),
-                createActionRow()
-        );
+        getChildren().addAll(createHeader(), createEndpointSection(), createActionRow());
     }
 
     private void configureControls() {
@@ -65,22 +59,13 @@ public final class ServerPanel extends VBox {
         stopButton.getStyleClass().add("stop-button");
         restartButton.getStyleClass().add("restart-button");
 
-        copyButton.setGraphic(createIcon(
-                "M 5 5 H 14 V 15 H 5 Z M 2 11 V 2 H 11"
-        ));
+        copyButton.setGraphic(createIcon("M 5 5 H 14 V 15 H 5 Z M 2 11 V 2 H 11"));
 
-        startButton.setGraphic(createIcon(
-                "M 4 2 L 13 8 L 4 14 Z"
-        ));
+        startButton.setGraphic(createIcon("M 4 2 L 13 8 L 4 14 Z"));
 
-        stopButton.setGraphic(createIcon(
-                "M 3 3 H 13 V 13 H 3 Z"
-        ));
+        stopButton.setGraphic(createIcon("M 3 3 H 13 V 13 H 3 Z"));
 
-        restartButton.setGraphic(createIcon(
-                "M 14 2 V 6 H 10 "
-                        + "M 14 6 A 6 6 0 1 0 14 10"
-        ));
+        restartButton.setGraphic(createIcon("M 14 2 V 6 H 10 " + "M 14 6 A 6 6 0 1 0 14 10"));
 
         copyButton.setDisable(true);
         startButton.setDisable(true);
@@ -95,22 +80,12 @@ public final class ServerPanel extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox state = new HBox(
-                6,
-                stateIndicator,
-                serverState
-        );
+        HBox state = new HBox(6, stateIndicator, serverState);
 
         state.getStyleClass().add("state-badge");
         state.setAlignment(Pos.CENTER);
 
-        HBox header = new HBox(
-                12,
-                title,
-                spacer,
-                restartNotice,
-                state
-        );
+        HBox header = new HBox(12, title, spacer, restartNotice, state);
 
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -123,28 +98,15 @@ public final class ServerPanel extends VBox {
 
         HBox.setHgrow(endpointField, Priority.ALWAYS);
 
-        HBox endpointRow = new HBox(
-                8,
-                endpointField,
-                copyButton
-        );
+        HBox endpointRow = new HBox(8, endpointField, copyButton);
 
         endpointRow.setAlignment(Pos.CENTER_LEFT);
 
-        return new VBox(
-                6,
-                endpointLabel,
-                endpointRow
-        );
+        return new VBox(6, endpointLabel, endpointRow);
     }
 
     private HBox createActionRow() {
-        HBox actionRow = new HBox(
-                8,
-                startButton,
-                stopButton,
-                restartButton
-        );
+        HBox actionRow = new HBox(8, startButton, stopButton, restartButton);
 
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -154,24 +116,17 @@ public final class ServerPanel extends VBox {
     private void configureRestartNotice() {
         restartNotice.getStyleClass().add("restart-notice");
 
-        restartNotice.setGraphic(createIcon(
-                "M 8 2 L 15 14 H 1 Z "
-                        + "M 8 6 V 9 M 8 11 V 11.5"
-        ));
+        restartNotice.setGraphic(createIcon("M 8 2 L 15 14 H 1 Z " + "M 8 6 V 9 M 8 11 V 11.5"));
 
         restartNotice.setGraphicTextGap(6);
 
-        Tooltip tooltip = new Tooltip(
-                "Restart the server to apply configuration changes."
-        );
+        Tooltip tooltip = new Tooltip("Restart the server to apply configuration changes.");
 
         tooltip.setShowDelay(Duration.millis(300));
 
         restartNotice.setTooltip(tooltip);
 
-        restartNotice.managedProperty().bind(
-                restartNotice.visibleProperty()
-        );
+        restartNotice.managedProperty().bind(restartNotice.visibleProperty());
 
         restartNotice.setVisible(false);
     }
@@ -185,11 +140,7 @@ public final class ServerPanel extends VBox {
         return icon;
     }
 
-    public void setActions(
-            Runnable startAction,
-            Runnable stopAction,
-            Runnable restartAction
-    ) {
+    public void setActions(Runnable startAction, Runnable stopAction, Runnable restartAction) {
         startButton.setOnAction(event -> startAction.run());
         stopButton.setOnAction(event -> stopAction.run());
         restartButton.setOnAction(event -> restartAction.run());
@@ -207,21 +158,12 @@ public final class ServerPanel extends VBox {
         }
     }
 
-    public void render(
-            ServerState state,
-            int localPort,
-            boolean busy,
-            Operation operation
-    ) {
+    public void render(ServerState state, int localPort, boolean busy, Operation operation) {
         boolean running = state == ServerState.RUNNING;
         boolean stopped = state == ServerState.STOPPED;
         boolean failed = state == ServerState.FAILED;
 
-        getStyleClass().removeAll(
-                "server-running",
-                "server-failed",
-                "server-transition"
-        );
+        getStyleClass().removeAll("server-running", "server-failed", "server-transition");
 
         if (busy && operation != null) {
             getStyleClass().add("server-transition");
@@ -245,7 +187,6 @@ public final class ServerPanel extends VBox {
                 case STOP -> stopButton;
                 case RESTART -> restartButton;
             });
-
         } else {
             serverState.setText(state.name());
 
@@ -257,11 +198,9 @@ public final class ServerPanel extends VBox {
 
             endpointField.setPromptText("Server is not running");
 
-            endpointField.setText(
-                    running && localPort > 0
+            endpointField.setText(running && localPort > 0
                             ? "http://127.0.0.1:" + localPort + "/mcp"
-                            : ""
-            );
+                            : "");
 
             updateLoader(null);
         }
@@ -270,9 +209,7 @@ public final class ServerPanel extends VBox {
         stopButton.setDisable(busy || !(running || failed));
         restartButton.setDisable(busy || !(running || failed));
 
-        copyButton.setDisable(
-                busy || endpointField.getText().isEmpty()
-        );
+        copyButton.setDisable(busy || endpointField.getText().isEmpty());
     }
 
     private void copyEndpoint() {

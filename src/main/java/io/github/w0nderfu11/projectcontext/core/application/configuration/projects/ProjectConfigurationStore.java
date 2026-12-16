@@ -1,21 +1,16 @@
 package io.github.w0nderfu11.projectcontext.core.application.configuration.projects;
 
 import io.github.w0nderfu11.projectcontext.core.infrastructure.configuration.JsonConfigurationStore;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 
 public final class ProjectConfigurationStore {
-
     private final JsonConfigurationStore<ProjectConfiguration> configurationStore;
 
     public ProjectConfigurationStore(Path configurationPath) {
         this.configurationStore = new JsonConfigurationStore<>(
-                configurationPath,
-                ProjectConfiguration.class,
-                "Project configuration"
-        );
+                configurationPath, ProjectConfiguration.class, "Project configuration");
     }
 
     public ProjectConfiguration load() throws IOException {
@@ -23,12 +18,8 @@ public final class ProjectConfigurationStore {
             ProjectConfiguration configuration = configurationStore.load();
             validateConfiguration(configuration);
             return configuration;
-
         } catch (IllegalArgumentException e) {
-            throw new IOException(
-                    "Invalid project configuration: " + e.getMessage(),
-                    e
-            );
+            throw new IOException("Invalid project configuration: " + e.getMessage(), e);
         }
     }
 
@@ -42,9 +33,7 @@ public final class ProjectConfigurationStore {
     private void validateConfiguration(ProjectConfiguration configuration) {
         for (Path path : configuration.toProjectPaths().values()) {
             if (!path.isAbsolute()) {
-                throw new IllegalArgumentException(
-                        "project path must be absolute: " + path
-                );
+                throw new IllegalArgumentException("project path must be absolute: " + path);
             }
         }
     }

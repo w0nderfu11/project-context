@@ -1,7 +1,6 @@
 package io.github.w0nderfu11.projectcontext.core.application.configuration.policy;
 
 import io.github.w0nderfu11.projectcontext.core.security.RuleType;
-
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -11,18 +10,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 public record PolicyRules(
-        List<String> fileNames,
-        List<String> extensions,
-        List<String> filePaths,
-        List<String> directoryPaths
-) {
-
-    private static final PolicyRules EMPTY = new PolicyRules(
-            List.of(),
-            List.of(),
-            List.of(),
-            List.of()
-    );
+        List<String> fileNames, List<String> extensions, List<String> filePaths, List<String> directoryPaths) {
+    private static final PolicyRules EMPTY = new PolicyRules(List.of(), List.of(), List.of(), List.of());
 
     public PolicyRules {
         fileNames = validateRules(RuleType.FILE_NAME, fileNames);
@@ -46,37 +35,14 @@ public record PolicyRules(
 
     PolicyRules withValues(RuleType type, List<String> values) {
         return switch (type) {
-            case FILE_NAME -> new PolicyRules(
-                    values,
-                    extensions,
-                    filePaths,
-                    directoryPaths
-            );
-            case EXTENSION -> new PolicyRules(
-                    fileNames,
-                    values,
-                    filePaths,
-                    directoryPaths
-            );
-            case FILE_PATH -> new PolicyRules(
-                    fileNames,
-                    extensions,
-                    values,
-                    directoryPaths
-            );
-            case DIRECTORY_PATH -> new PolicyRules(
-                    fileNames,
-                    extensions,
-                    filePaths,
-                    values
-            );
+            case FILE_NAME -> new PolicyRules(values, extensions, filePaths, directoryPaths);
+            case EXTENSION -> new PolicyRules(fileNames, values, filePaths, directoryPaths);
+            case FILE_PATH -> new PolicyRules(fileNames, extensions, values, directoryPaths);
+            case DIRECTORY_PATH -> new PolicyRules(fileNames, extensions, filePaths, values);
         };
     }
 
-    private static List<String> validateRules(
-            RuleType type,
-            List<String> values
-    ) {
+    private static List<String> validateRules(RuleType type, List<String> values) {
         Objects.requireNonNull(values, type + " rules must not be null");
 
         Set<String> rules = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -85,9 +51,7 @@ public record PolicyRules(
             String normalized = normalizeValue(type, value);
 
             if (!rules.add(normalized)) {
-                throw new IllegalArgumentException(
-                        "Duplicate " + type + " rule: " + normalized
-                );
+                throw new IllegalArgumentException("Duplicate " + type + " rule: " + normalized);
             }
         }
 
@@ -97,21 +61,15 @@ public record PolicyRules(
     static String normalizeValue(RuleType type, String value) {
         Objects.requireNonNull(value, "rule value must not be null");
 
-        if (type == RuleType.FILE_PATH
-                || type == RuleType.DIRECTORY_PATH) {
+        if (type == RuleType.FILE_PATH || type == RuleType.DIRECTORY_PATH) {
             return normalizePath(type, value);
         }
 
         validateName(value);
 
-        if (type == RuleType.EXTENSION && (
-                !value.startsWith(".")
-                        || value.lastIndexOf('.') != 0
-                        || value.endsWith(" ")
-        )) {
-            throw new IllegalArgumentException(
-                    "extension must be a single suffix with a leading dot"
-            );
+        if (type == RuleType.EXTENSION
+                && (!value.startsWith(".") || value.lastIndexOf('.') != 0 || value.endsWith(" "))) {
+            throw new IllegalArgumentException("extension must be a single suffix with a leading dot");
         }
 
         return value;
@@ -121,16 +79,11 @@ public record PolicyRules(
         String path = value.replace(File.separatorChar, '/');
 
         if (path.startsWith("/")) {
-            throw new IllegalArgumentException(
-                    "rule path must be relative"
-            );
+            throw new IllegalArgumentException("rule path must be relative");
         }
 
-        if (type == RuleType.FILE_PATH
-                && (path.endsWith("/") || path.endsWith("/."))) {
-            throw new IllegalArgumentException(
-                    "file path must end in a file name"
-            );
+        if (type == RuleType.FILE_PATH && (path.endsWith("/") || path.endsWith("/."))) {
+            throw new IllegalArgumentException("file path must end in a file name");
         }
 
         List<String> components = new ArrayList<>();
@@ -141,9 +94,7 @@ public record PolicyRules(
             }
 
             if (component.equals("..")) {
-                throw new IllegalArgumentException(
-                        "rule path must not contain '..' segments"
-                );
+                throw new IllegalArgumentException("rule path must not contain '..' segments");
             }
 
             validateName(component);
@@ -151,17 +102,14 @@ public record PolicyRules(
         }
 
         if (components.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "rule path must name a project entry"
-            );
+            throw new IllegalArgumentException("rule path must name a project entry");
         }
 
         return String.join("/", components);
     }
 
     private static void validateName(String name) {
-        boolean invalidWindowsSuffix = File.separatorChar == '\\'
-                && (name.endsWith(".") || name.endsWith(" "));
+        boolean invalidWindowsSuffix = File.separatorChar == '\\' && (name.endsWith(".") || name.endsWith(" "));
 
         if (invalidWindowsSuffix
                 || name.isBlank()
@@ -170,9 +118,7 @@ public record PolicyRules(
                 || name.indexOf('/') >= 0
                 || name.indexOf(File.separatorChar) >= 0
                 || Path.of(name).getRoot() != null) {
-            throw new IllegalArgumentException(
-                    "invalid rule name or path component: " + name
-            );
+            throw new IllegalArgumentException("invalid rule name or path component: " + name);
         }
     }
 }

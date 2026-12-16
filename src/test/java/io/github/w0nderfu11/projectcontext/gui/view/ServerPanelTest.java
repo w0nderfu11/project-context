@@ -1,5 +1,12 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.controller.ServerController.Operation;
@@ -12,13 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class ServerPanelTest {
-
     @Test
     void shouldRenderStoppedState() throws Exception {
         runOnFxThread(() -> {
@@ -46,14 +49,9 @@ class ServerPanelTest {
             panel.render(ServerState.RUNNING, 8765, false, null);
 
             assertEquals("RUNNING", state(panel));
-
-            assertEquals(
-                    "http://127.0.0.1:8765/mcp",
-                    endpoint(panel)
-            );
+            assertEquals("http://127.0.0.1:8765/mcp", endpoint(panel));
 
             assertTrue(panel.getStyleClass().contains("server-running"));
-
             assertTrue(button(panel, "start-button").isDisabled());
             assertFalse(button(panel, "stop-button").isDisabled());
             assertFalse(button(panel, "restart-button").isDisabled());
@@ -72,9 +70,7 @@ class ServerPanelTest {
 
             assertEquals("FAILED", state(panel));
             assertTrue(endpoint(panel).isEmpty());
-
             assertTrue(panel.getStyleClass().contains("server-failed"));
-
             assertTrue(button(panel, "start-button").isDisabled());
             assertFalse(button(panel, "stop-button").isDisabled());
             assertFalse(button(panel, "restart-button").isDisabled());
@@ -88,7 +84,6 @@ class ServerPanelTest {
     void shouldDisplayLoaderDuringEachOperation() throws Exception {
         runOnFxThread(() -> {
             for (Operation operation : Operation.values()) {
-
                 ServerPanel panel = new ServerPanel();
 
                 String buttonClass = switch (operation) {
@@ -106,48 +101,27 @@ class ServerPanelTest {
                 Button activeButton = button(panel, buttonClass);
                 Node originalGraphic = activeButton.getGraphic();
 
-                panel.render(
-                        ServerState.RUNNING,
-                        8765,
-                        true,
-                        operation
-                );
+                panel.render(ServerState.RUNNING, 8765, true, operation);
 
                 assertEquals(expectedState, state(panel));
                 assertTrue(endpoint(panel).isEmpty());
+                assertTrue(panel.getStyleClass().contains("server-transition"));
 
-                assertTrue(panel.getStyleClass()
-                        .contains("server-transition"));
-
-                for (String actionClass : new String[]{
-                        "start-button",
-                        "stop-button",
-                        "restart-button"
-                }) {
+                for (String actionClass : new String[] {"start-button", "stop-button", "restart-button"}) {
                     Button actionButton = button(panel, actionClass);
 
                     assertTrue(actionButton.isDisabled());
 
-                    assertEquals(
-                            actionButton == activeButton,
-                            actionButton.getGraphic()
-                                    instanceof ProgressIndicator
-                    );
+                    assertEquals(actionButton == activeButton, actionButton.getGraphic() instanceof ProgressIndicator);
                 }
 
                 assertTrue(button(panel, "copy-button").isDisabled());
 
-                panel.render(
-                        ServerState.RUNNING,
-                        8765,
-                        false,
-                        null
-                );
+                panel.render(ServerState.RUNNING, 8765, false, null);
 
                 assertSame(originalGraphic, activeButton.getGraphic());
 
-                assertFalse(panel.getStyleClass()
-                        .contains("server-transition"));
+                assertFalse(panel.getStyleClass().contains("server-transition"));
 
                 assertEquals("RUNNING", state(panel));
             }
@@ -161,66 +135,42 @@ class ServerPanelTest {
         runOnFxThread(() -> {
             ServerPanel panel = new ServerPanel();
 
-            panel.render(
-                    ServerState.RUNNING,
-                    8765,
-                    false,
-                    null
-            );
+            panel.render(ServerState.RUNNING, 8765, false, null);
 
             Label notice = (Label) panel.lookup(".restart-notice");
-
             Button restart = button(panel, "restart-button");
 
             assertNotNull(notice);
             assertFalse(notice.isVisible());
             assertFalse(notice.isManaged());
-
-            assertFalse(restart.getStyleClass()
-                    .contains("restart-required"));
+            assertFalse(restart.getStyleClass().contains("restart-required"));
 
             panel.setRestartRequired(true);
 
             assertTrue(notice.isVisible());
             assertTrue(notice.isManaged());
 
-            assertEquals(
-                    "Restart required",
-                    notice.getText()
-            );
+            assertEquals("Restart required", notice.getText());
 
             assertNotNull(notice.getGraphic());
             assertNotNull(notice.getTooltip());
 
-            assertEquals(
-                    "Restart the server to apply configuration changes.",
-                    notice.getTooltip().getText()
-            );
+            assertEquals("Restart the server to apply configuration changes.", notice.getTooltip().getText());
+            assertEquals(300.0, notice.getTooltip().getShowDelay().toMillis());
 
-            assertEquals(
-                    300.0,
-                    notice.getTooltip().getShowDelay().toMillis()
-            );
-
-            assertTrue(restart.getStyleClass()
-                    .contains("restart-required"));
+            assertTrue(restart.getStyleClass().contains("restart-required"));
 
             panel.setRestartRequired(false);
 
             assertFalse(notice.isVisible());
             assertFalse(notice.isManaged());
-
-            assertFalse(restart.getStyleClass()
-                    .contains("restart-required"));
+            assertFalse(restart.getStyleClass().contains("restart-required"));
 
             return null;
         });
     }
 
-    private static Button button(
-            ServerPanel panel,
-            String styleClass
-    ) {
+    private static Button button(ServerPanel panel, String styleClass) {
         return (Button) panel.lookup("." + styleClass);
     }
 

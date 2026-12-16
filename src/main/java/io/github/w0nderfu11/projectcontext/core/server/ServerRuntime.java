@@ -1,30 +1,18 @@
 package io.github.w0nderfu11.projectcontext.core.server;
 
 import io.github.w0nderfu11.projectcontext.core.mcp.ProjectContextMcpServer;
-
 import java.util.Objects;
 
 final class ServerRuntime implements AutoCloseable {
-
     private final JettyServer jettyServer;
     private final ProjectContextMcpServer mcpServer;
 
     private boolean jettyStopped;
     private boolean mcpClosed;
 
-    ServerRuntime(
-            JettyServer jettyServer,
-            ProjectContextMcpServer mcpServer
-    ) {
-        this.jettyServer = Objects.requireNonNull(
-                jettyServer,
-                "jettyServer must not be null"
-        );
-
-        this.mcpServer = Objects.requireNonNull(
-                mcpServer,
-                "mcpServer must not be null"
-        );
+    ServerRuntime(JettyServer jettyServer, ProjectContextMcpServer mcpServer) {
+        this.jettyServer = Objects.requireNonNull(jettyServer, "jettyServer must not be null");
+        this.mcpServer = Objects.requireNonNull(mcpServer, "mcpServer must not be null");
     }
 
     void start() throws Exception {

@@ -1,6 +1,15 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -11,32 +20,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class SettingsViewTest {
-
     @Test
     void shouldDisplayInitialLoadingState() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
-            assertEquals(
-                    "Loading settings...",
-                    status(view).getText()
-            );
-
-            assertEquals(
-                    "127.0.0.1",
-                    hostField(view).getText()
-            );
+            assertEquals("Loading settings...", status(view).getText());
+            assertEquals("127.0.0.1", hostField(view).getText());
 
             assertFalse(hostField(view).isEditable());
             assertTrue(portField(view).isDisabled());
@@ -51,9 +44,7 @@ class SettingsViewTest {
     }
 
     @Test
-    void shouldDisplayLoadedSettingsAndResourceLimits()
-            throws Exception {
-
+    void shouldDisplayLoadedSettingsAndResourceLimits() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
@@ -67,10 +58,7 @@ class SettingsViewTest {
             assertFalse(view.canSave());
             assertFalse(validation(view).isVisible());
 
-            assertEquals(
-                    "Settings loaded.",
-                    status(view).getText()
-            );
+            assertEquals("Settings loaded.", status(view).getText());
 
             Set<String> limits = content(view)
                     .lookupAll(".settings-limit-value")
@@ -79,14 +67,7 @@ class SettingsViewTest {
                     .map(Label::getText)
                     .collect(Collectors.toSet());
 
-            assertEquals(
-                    Set.of(
-                            "256 KiB",
-                            "300 lines",
-                            "10 files"
-                    ),
-                    limits
-            );
+            assertEquals(Set.of("256 KiB", "300 lines", "10 files"), limits);
 
             assertLoader(view, false);
 
@@ -102,20 +83,7 @@ class SettingsViewTest {
             view.showSettings(8765);
 
             List<String> invalidValues = List.of(
-                    "",
-                    " ",
-                    "0",
-                    "-1",
-                    "+1",
-                    "65536",
-                    "100000",
-                    "8765.0",
-                    "abc",
-                    " 8765",
-                    "8765 ",
-                    "１２３４",
-                    "١٢٣٤"
-            );
+                    "", " ", "0", "-1", "+1", "65536", "100000", "8765.0", "abc", " 8765", "8765 ", "１２３４", "١٢٣٤");
 
             for (String value : invalidValues) {
                 portField(view).setText(value);
@@ -126,12 +94,7 @@ class SettingsViewTest {
                 assertTrue(validation(view).isManaged(), value);
             }
 
-            List<String> validValues = List.of(
-                    "1",
-                    "1024",
-                    "9000",
-                    "65535"
-            );
+            List<String> validValues = List.of("1", "1024", "9000", "65535");
 
             for (String value : validValues) {
                 portField(view).setText(value);
@@ -147,9 +110,7 @@ class SettingsViewTest {
     }
 
     @Test
-    void shouldEnableSaveOnlyForChangedPort()
-            throws Exception {
-
+    void shouldEnableSaveOnlyForChangedPort() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
@@ -161,19 +122,13 @@ class SettingsViewTest {
 
             assertTrue(view.canSave());
 
-            assertEquals(
-                    "Unsaved changes.",
-                    status(view).getText()
-            );
+            assertEquals("Unsaved changes.", status(view).getText());
 
             portField(view).setText("8765");
 
             assertFalse(view.canSave());
 
-            assertEquals(
-                    "Settings loaded.",
-                    status(view).getText()
-            );
+            assertEquals("Settings loaded.", status(view).getText());
 
             portField(view).setText("08765");
 
@@ -185,12 +140,9 @@ class SettingsViewTest {
     }
 
     @Test
-    void shouldDispatchSaveActionOnlyWhenAllowed()
-            throws Exception {
-
+    void shouldDispatchSaveActionOnlyWhenAllowed() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
-
             List<Integer> savedPorts = new ArrayList<>();
 
             view.setSaveAction(savedPorts::add);
@@ -206,37 +158,26 @@ class SettingsViewTest {
             portField(view).setText("9000");
             saveButton(view).fire();
 
-            assertEquals(
-                    List.of(9000),
-                    savedPorts
-            );
+            assertEquals(List.of(9000), savedPorts);
 
             view.setBusy(true);
             saveButton(view).fire();
 
-            assertEquals(
-                    List.of(9000),
-                    savedPorts
-            );
+            assertEquals(List.of(9000), savedPorts);
 
             view.setBusy(false);
             view.invalidateConfiguration();
 
             saveButton(view).fire();
 
-            assertEquals(
-                    List.of(9000),
-                    savedPorts
-            );
+            assertEquals(List.of(9000), savedPorts);
 
             return null;
         });
     }
 
     @Test
-    void shouldDisableControlsWhileBusyOrConfigurationIsInvalid()
-            throws Exception {
-
+    void shouldDisableControlsWhileBusyOrConfigurationIsInvalid() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
@@ -273,9 +214,7 @@ class SettingsViewTest {
     }
 
     @Test
-    void shouldDisplaySavingStateAndSavedConfiguration()
-            throws Exception {
-
+    void shouldDisplaySavingStateAndSavedConfiguration() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
@@ -285,10 +224,7 @@ class SettingsViewTest {
             view.showSaving();
             view.setBusy(true);
 
-            assertEquals(
-                    "Saving settings...",
-                    status(view).getText()
-            );
+            assertEquals("Saving settings...", status(view).getText());
 
             assertLoader(view, true);
 
@@ -298,11 +234,7 @@ class SettingsViewTest {
             view.showSaved(9000);
             view.setBusy(false);
 
-            assertEquals(
-                    "Settings saved.",
-                    status(view).getText()
-            );
-
+            assertEquals("Settings saved.", status(view).getText());
             assertEquals("9000", portField(view).getText());
 
             assertFalse(portField(view).isDisabled());
@@ -316,9 +248,7 @@ class SettingsViewTest {
     }
 
     @Test
-    void shouldRecoverAfterOperationFailure()
-            throws Exception {
-
+    void shouldRecoverAfterOperationFailure() throws Exception {
         runOnFxThread(() -> {
             SettingsView view = new SettingsView();
 
@@ -331,15 +261,9 @@ class SettingsViewTest {
             view.showError("Failed to save settings");
             view.setBusy(false);
 
-            assertEquals(
-                    "Failed to save settings",
-                    status(view).getText()
-            );
+            assertEquals("Failed to save settings", status(view).getText());
 
-            assertTrue(
-                    status(view).getStyleClass()
-                            .contains("settings-error")
-            );
+            assertTrue(status(view).getStyleClass().contains("settings-error"));
 
             assertEquals("9000", portField(view).getText());
             assertTrue(view.canSave());
@@ -363,17 +287,9 @@ class SettingsViewTest {
             view.showSettings(8765);
 
             assertEquals("8765", portField(view).getText());
+            assertEquals("Settings loaded.", status(view).getText());
 
-            assertEquals(
-                    "Settings loaded.",
-                    status(view).getText()
-            );
-
-            assertFalse(
-                    status(view).getStyleClass()
-                            .contains("settings-error")
-            );
-
+            assertFalse(status(view).getStyleClass().contains("settings-error"));
             assertFalse(portField(view).isDisabled());
             assertFalse(view.canSave());
 
@@ -384,49 +300,33 @@ class SettingsViewTest {
     }
 
     private static Parent content(SettingsView view) {
-        ScrollPane scrollPane = (ScrollPane) view.lookup(
-                ".settings-scroll-pane"
-        );
+        ScrollPane scrollPane = (ScrollPane) view.lookup(".settings-scroll-pane");
 
         return (Parent) scrollPane.getContent();
     }
 
     private static TextField hostField(SettingsView view) {
-        return (TextField) content(view).lookup(
-                ".settings-host-field"
-        );
+        return (TextField) content(view).lookup(".settings-host-field");
     }
 
     private static TextField portField(SettingsView view) {
-        return (TextField) content(view).lookup(
-                ".settings-port-field"
-        );
+        return (TextField) content(view).lookup(".settings-port-field");
     }
 
     private static Button saveButton(SettingsView view) {
-        return (Button) content(view).lookup(
-                ".settings-save-button"
-        );
+        return (Button) content(view).lookup(".settings-save-button");
     }
 
     private static Label validation(SettingsView view) {
-        return (Label) content(view).lookup(
-                ".settings-validation"
-        );
+        return (Label) content(view).lookup(".settings-validation");
     }
 
     private static Label status(SettingsView view) {
         return (Label) view.lookup(".settings-status");
     }
 
-    private static void assertLoader(
-            SettingsView view,
-            boolean expected
-    ) {
-        ProgressIndicator loader =
-                (ProgressIndicator) view.lookup(
-                        ".settings-status-loader"
-                );
+    private static void assertLoader(SettingsView view, boolean expected) {
+        ProgressIndicator loader = (ProgressIndicator) view.lookup(".settings-status-loader");
 
         assertEquals(expected, loader.isVisible());
         assertEquals(expected, loader.isManaged());

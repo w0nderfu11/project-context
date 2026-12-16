@@ -1,8 +1,11 @@
 package io.github.w0nderfu11.projectcontext.core.infrastructure.configuration;
 
-import io.github.w0nderfu11.projectcontext.core.infrastructure.configuration.JsonConfigurationStore;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,16 +16,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class JsonConfigurationStoreTest {
-
     private static final String VALID_JSON = """
             {
               "name": "sample",
@@ -38,10 +35,24 @@ class JsonConfigurationStoreTest {
         Path file = tempDir.toRealPath().resolve("settings.json");
         Files.writeString(file, VALID_JSON);
 
-        assertEquals(
-                new Settings("sample", Map.of("language", "English")),
-                store(file).load()
-        );
+        assertEquals(new Settings("sample", Map.of("language", "English")), store(file).load());
+    }
+
+    @Test
+    void shouldReadAndWriteThroughCaseInsensitiveDirectoryAlias() throws IOException {
+        Path directory = Files.createDirectory(tempDir.toRealPath().resolve("Config"));
+        Path alias = directory.resolveSibling("config");
+
+        assumeTrue(Files.exists(alias), "Case-insensitive alias required");
+
+        Path file = directory.resolve("settings.json");
+        Settings settings = new Settings("first", Map.of());
+        JsonConfigurationStore<Settings> store = store(alias.resolve("settings.json"));
+
+        store.save(settings);
+
+        assertEquals(settings, store(file).load());
+        assertEquals(settings, store.load());
     }
 
     @Test
@@ -57,6 +68,7 @@ class JsonConfigurationStoreTest {
         store.save(replacement);
         byte[] saved = Files.readAllBytes(file);
         Settings loaded = store.load();
+
         assertEquals(replacement, loaded);
 
         store.save(loaded);
@@ -75,33 +87,27 @@ class JsonConfigurationStoreTest {
         Files.writeString(file, "null");
 
         IOException exception = assertThrows(IOException.class, store(file)::load);
+
         assertEquals("Settings must be an object", exception.getMessage());
     }
 
     @Test
     void shouldRejectMissingNullAndUnknownProperties() throws IOException {
-        assertInvalidConfigurations(
-                "{\"labels\": {}}",
-                "{\"name\": null, \"labels\": {}}",
-                "{\"name\": \"first\", \"labels\": {}, \"extra\": true}"
-        );
+        assertInvalidConfigurations("{\"labels\": {}}", "{\"name\": null, \"labels\": {}}",
+                "{\"name\": \"first\", \"labels\": {}, \"extra\": true}");
     }
 
     @Test
     void shouldRejectDuplicatePropertiesAndNestedMapKeys() throws IOException {
-        assertInvalidConfigurations(
-                "{\"name\": \"first\", \"name\": \"second\", \"labels\": {}}",
-                "{\"name\": \"first\", \"labels\": {\"theme\": \"dark\", \"theme\": \"light\"}}"
-        );
+        assertInvalidConfigurations("{\"name\": \"first\", \"name\": \"second\", \"labels\": {}}",
+                "{\"name\": \"first\", \"labels\": {\"theme\": \"dark\", \"theme\": \"light\"}}");
     }
 
     @Test
     void shouldRejectScalarCoercionIntoText() throws IOException {
         assertInvalidConfigurations(
-                VALID_JSON.replace("\"sample\"", "true"),
-                VALID_JSON.replace("\"sample\"", "17"),
-                VALID_JSON.replace("\"sample\"", "1.5")
-        );
+                VALID_JSON.replace("\"sample\"", "true"), VALID_JSON.replace("\"sample\"", "17"),
+                VALID_JSON.replace("\"sample\"", "1.5"));
     }
 
     @Test
@@ -117,10 +123,7 @@ class JsonConfigurationStoreTest {
         Path parent = tempDir.toRealPath().resolve("missing");
         JsonConfigurationStore<Settings> store = store(parent.resolve("settings.json"));
 
-        assertThrows(
-                NoSuchFileException.class,
-                () -> store.save(new Settings("first", Map.of()))
-        );
+        assertThrows(NoSuchFileException.class, () -> store.save(new Settings("first", Map.of())));
         assertFalse(Files.exists(parent));
     }
 
@@ -135,8 +138,8 @@ class JsonConfigurationStoreTest {
     void shouldRejectDirectoryAsConfigurationTarget() throws IOException {
         Path directory = Files.createDirectory(tempDir.toRealPath().resolve("settings.json"));
         JsonConfigurationStore<Settings> store = store(directory);
-
         IOException exception = assertThrows(IOException.class, store::load);
+
         assertEquals("Settings must be a regular file", exception.getMessage());
         assertThrows(IOException.class, () -> store.save(new Settings("first", Map.of())));
         assertTrue(Files.isDirectory(directory));
@@ -151,6 +154,7 @@ class JsonConfigurationStoreTest {
         createSymbolicLink(link, original);
 
         JsonConfigurationStore<Settings> store = store(link);
+
         assertThrows(IOException.class, store::load);
         assertThrows(IOException.class, () -> store.save(new Settings("first", Map.of())));
         assertTrue(Files.isSymbolicLink(link));
@@ -167,10 +171,44 @@ class JsonConfigurationStoreTest {
         createSymbolicLink(link, real);
 
         JsonConfigurationStore<Settings> store = store(link.resolve("nested/settings.json"));
+
         assertThrows(IOException.class, store::load);
         assertThrows(IOException.class, () -> store.save(new Settings("first", Map.of())));
         assertEquals(VALID_JSON, Files.readString(original));
         assertOnlyTargetRemains(original);
+    }
+
+    @Test
+    void shouldRejectJunctionToCaseDistinctConfigurationDirectory() throws Exception {
+        assumeTrue(File.separatorChar == '\\', "Windows junction required");
+
+        Path directory = tempDir.toRealPath();
+        Path target = Files.createDirectory(directory.resolve("config"));
+        Path junction = directory.resolve("Config");
+
+        assumeTrue(Files.notExists(junction), "Case-sensitive directory required");
+
+        Path original = Files.writeString(target.resolve("settings.json"), VALID_JSON);
+
+        Process process = new ProcessBuilder("cmd.exe", "/d", "/c", "mklink", "/J", "Config", "config")
+                .directory(directory.toFile())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+
+        assumeTrue(process.waitFor() == 0, "Junction creation unavailable");
+
+        try {
+            assertEquals(target.toString(), junction.toRealPath().toString());
+
+            JsonConfigurationStore<Settings> store = store(junction.resolve("settings.json"));
+
+            assertThrows(IOException.class, store::load);
+            assertThrows(IOException.class, () -> store.save(new Settings("first", Map.of())));
+            assertEquals(VALID_JSON, Files.readString(original));
+        } finally {
+            Files.delete(junction);
+        }
     }
 
     @Test
@@ -217,9 +255,7 @@ class JsonConfigurationStoreTest {
         return new JsonConfigurationStore<>(file, Settings.class, "Settings");
     }
 
-    private void assertInvalidConfigurations(String... configurations)
-            throws IOException {
-
+    private void assertInvalidConfigurations(String... configurations) throws IOException {
         Path file = tempDir.toRealPath().resolve("settings.json");
         JsonConfigurationStore<Settings> store = store(file);
 
@@ -232,16 +268,8 @@ class JsonConfigurationStoreTest {
     private void createSymbolicLink(Path link, Path target) {
         try {
             Files.createSymbolicLink(link, target);
-        } catch (
-                UnsupportedOperationException
-                        | IOException
-                        | SecurityException exception
-        ) {
-            assumeTrue(
-                    false,
-                    "Symbolic links are not available: "
-                            + exception.getClass().getSimpleName()
-            );
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            assumeTrue(false, "Symbolic links are not available: " + exception.getClass().getSimpleName());
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import java.util.function.IntConsumer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -17,64 +18,43 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.util.function.IntConsumer;
-
 public final class SettingsView extends VBox {
-
     private static final double LABEL_WIDTH = 180;
     private static final double FIELD_WIDTH = 300;
     private static final double FIELD_GAP = 16;
 
-    private final TextField hostField =
-            new TextField("127.0.0.1");
+    private final TextField hostField = new TextField("127.0.0.1");
 
     private final TextField portField = new TextField();
 
-    private final Button saveButton =
-            new Button("Save settings");
+    private final Button saveButton = new Button("Save settings");
 
-    private final Label portValidation =
-            new Label("Port must be between 1 and 65535.");
+    private final Label portValidation = new Label("Port must be between 1 and 65535.");
 
-    private final OperationStatusBar operationStatusBar =
-            new OperationStatusBar("settings");
+    private final OperationStatusBar operationStatusBar = new OperationStatusBar("settings");
 
-    private final BooleanProperty busy =
-            new SimpleBooleanProperty(false);
+    private final BooleanProperty busy = new SimpleBooleanProperty(false);
 
-    private final BooleanProperty configurationReady =
-            new SimpleBooleanProperty(false);
+    private final BooleanProperty configurationReady = new SimpleBooleanProperty(false);
 
-    private final IntegerProperty savedPort =
-            new SimpleIntegerProperty();
+    private final IntegerProperty savedPort = new SimpleIntegerProperty();
 
-    private final BooleanBinding controlsDisabled =
-            busy.or(configurationReady.not());
+    private final BooleanBinding controlsDisabled = busy.or(configurationReady.not());
 
     private final BooleanBinding invalidPort =
-            Bindings.createBooleanBinding(
-                    () -> parsePort() == 0,
-                    portField.textProperty()
-            );
+            Bindings.createBooleanBinding(() -> parsePort() == 0, portField.textProperty());
 
-    private final BooleanBinding saveDisabled =
-            Bindings.createBooleanBinding(
-                    () -> controlsDisabled.get()
-                            || invalidPort.get()
-                            || parsePort() == savedPort.get(),
-                    controlsDisabled,
-                    invalidPort,
-                    portField.textProperty(),
-                    savedPort
-            );
+    private final BooleanBinding saveDisabled = Bindings.createBooleanBinding(
+            () -> controlsDisabled.get() || invalidPort.get() || parsePort() == savedPort.get(),
+            controlsDisabled,
+            invalidPort,
+            portField.textProperty(),
+            savedPort);
 
     private IntConsumer saveAction = port -> {};
 
     public SettingsView() {
-        getStyleClass().addAll(
-                "page-content",
-                "settings-view"
-        );
+        getStyleClass().addAll("page-content", "settings-view");
 
         setSpacing(14);
 
@@ -82,11 +62,7 @@ public final class SettingsView extends VBox {
 
         ScrollPane scrollPane = createContent();
 
-        getChildren().addAll(
-                createHeader(),
-                scrollPane,
-                operationStatusBar
-        );
+        getChildren().addAll(createHeader(), scrollPane, operationStatusBar);
 
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
@@ -94,39 +70,25 @@ public final class SettingsView extends VBox {
     }
 
     private void configureControls() {
-        hostField.getStyleClass().addAll(
-                "settings-field",
-                "settings-host-field"
-        );
+        hostField.getStyleClass().addAll("settings-field", "settings-host-field");
 
         hostField.setEditable(false);
         hostField.setFocusTraversable(false);
 
-        portField.getStyleClass().addAll(
-                "settings-field",
-                "settings-port-field"
-        );
+        portField.getStyleClass().addAll("settings-field", "settings-port-field");
 
         portField.setPromptText("8765");
         portField.disableProperty().bind(controlsDisabled);
 
-        portValidation.getStyleClass().add(
-                "settings-validation"
-        );
+        portValidation.getStyleClass().add("settings-validation");
 
         portValidation.setWrapText(true);
 
-        portValidation.visibleProperty().bind(
-                configurationReady.and(invalidPort)
-        );
+        portValidation.visibleProperty().bind(configurationReady.and(invalidPort));
 
-        portValidation.managedProperty().bind(
-                portValidation.visibleProperty()
-        );
+        portValidation.managedProperty().bind(portValidation.visibleProperty());
 
-        saveButton.getStyleClass().add(
-                "settings-save-button"
-        );
+        saveButton.getStyleClass().add("settings-save-button");
 
         saveButton.disableProperty().bind(saveDisabled);
 
@@ -138,19 +100,11 @@ public final class SettingsView extends VBox {
 
         portField.textProperty().addListener(
                 (observable, oldValue, newValue) -> {
-                    if (configurationReady.get()
-                            && !busy.get()) {
-
+                    if (configurationReady.get() && !busy.get()) {
                         operationStatusBar.setStatus(
-                                parsePort() == savedPort.get()
-                                        ? "Settings loaded."
-                                        : "Unsaved changes.",
-                                false,
-                                false
-                        );
+                                parsePort() == savedPort.get() ? "Settings loaded." : "Unsaved changes.", false, false);
                     }
-                }
-        );
+                });
     }
 
     private VBox createHeader() {
@@ -167,65 +121,32 @@ public final class SettingsView extends VBox {
         Separator separator = new Separator();
         separator.getStyleClass().add("settings-separator");
 
-        VBox content = new VBox(
-                20,
-                createServerSection(),
-                separator,
-                createResourceLimits()
-        );
-
+        VBox content = new VBox(20, createServerSection(), separator, createResourceLimits());
         ScrollPane scrollPane = new ScrollPane(content);
 
-        scrollPane.getStyleClass().add(
-                "settings-scroll-pane"
-        );
+        scrollPane.getStyleClass().add("settings-scroll-pane");
 
         scrollPane.setFitToWidth(true);
         scrollPane.setMinHeight(0);
 
-        scrollPane.setHbarPolicy(
-                ScrollPane.ScrollBarPolicy.NEVER
-        );
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
 
-        scrollPane.setVbarPolicy(
-                ScrollPane.ScrollBarPolicy.AS_NEEDED
-        );
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 
         return scrollPane;
     }
 
     private VBox createServerSection() {
-        HBox hostRow = createFieldRow(
-                "Host (read-only)",
-                hostField
-        );
-
-        VBox portInput = new VBox(
-                6,
-                portField,
-                portValidation
-        );
-
-        HBox portRow = createFieldRow(
-                "Port",
-                portInput
-        );
-
+        HBox hostRow = createFieldRow("Host (read-only)", hostField);
+        VBox portInput = new VBox(6, portField, portValidation);
+        HBox portRow = createFieldRow("Port", portInput);
         HBox actions = new HBox(saveButton);
         actions.setAlignment(Pos.CENTER_RIGHT);
 
-        return new VBox(
-                12,
-                hostRow,
-                portRow,
-                actions
-        );
+        return new VBox(12, hostRow, portRow, actions);
     }
 
-    private HBox createFieldRow(
-            String title,
-            Region field
-    ) {
+    private HBox createFieldRow(String title, Region field) {
         Label label = new Label(title);
         label.getStyleClass().add("settings-field-label");
 
@@ -238,12 +159,7 @@ public final class SettingsView extends VBox {
         field.setPrefWidth(FIELD_WIDTH);
         field.setMaxWidth(FIELD_WIDTH);
 
-        HBox row = new HBox(
-                FIELD_GAP,
-                label,
-                spacer,
-                field
-        );
+        HBox row = new HBox(FIELD_GAP, label, spacer, field);
 
         row.setAlignment(Pos.CENTER_LEFT);
 
@@ -252,43 +168,20 @@ public final class SettingsView extends VBox {
 
     private VBox createResourceLimits() {
         Label title = new Label("Resource limits");
-        title.getStyleClass().add(
-                "settings-section-title"
-        );
+        title.getStyleClass().add("settings-section-title");
 
-        return new VBox(
-                12,
-                title,
-                createLimitRow(
-                        "Maximum file size",
-                        "256 KiB"
-                ),
-                createLimitRow(
-                        "Maximum line range",
-                        "300 lines"
-                ),
-                createLimitRow(
-                        "Maximum batch size",
-                        "10 files"
-                )
-        );
+        return new VBox(12, title, createLimitRow("Maximum file size", "256 KiB"),
+                createLimitRow("Maximum line range", "300 lines"), createLimitRow("Maximum batch size", "10 files"));
     }
 
-    private HBox createLimitRow(
-            String name,
-            String value
-    ) {
+    private HBox createLimitRow(String name, String value) {
         Label nameLabel = new Label(name);
-        nameLabel.getStyleClass().add(
-                "settings-limit-name"
-        );
+        nameLabel.getStyleClass().add("settings-limit-name");
 
         configureLabelWidth(nameLabel);
 
         Label valueLabel = new Label(value);
-        valueLabel.getStyleClass().add(
-                "settings-limit-value"
-        );
+        valueLabel.getStyleClass().add("settings-limit-value");
 
         valueLabel.setMinWidth(160);
         valueLabel.setPrefWidth(FIELD_WIDTH);
@@ -298,12 +191,7 @@ public final class SettingsView extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox row = new HBox(
-                FIELD_GAP,
-                nameLabel,
-                spacer,
-                valueLabel
-        );
+        HBox row = new HBox(FIELD_GAP, nameLabel, spacer, valueLabel);
 
         row.setAlignment(Pos.CENTER_LEFT);
 
@@ -325,9 +213,7 @@ public final class SettingsView extends VBox {
 
         int port = Integer.parseInt(value);
 
-        return port >= 1 && port <= 65535
-                ? port
-                : 0;
+        return port >= 1 && port <= 65535 ? port : 0;
     }
 
     public void setSaveAction(IntConsumer saveAction) {
@@ -349,21 +235,13 @@ public final class SettingsView extends VBox {
     public void showSettings(int port) {
         updateSettings(port);
 
-        operationStatusBar.setStatus(
-                "Settings loaded.",
-                false,
-                false
-        );
+        operationStatusBar.setStatus("Settings loaded.", false, false);
     }
 
     public void showSaved(int port) {
         updateSettings(port);
 
-        operationStatusBar.setStatus(
-                "Settings saved.",
-                false,
-                false
-        );
+        operationStatusBar.setStatus("Settings saved.", false, false);
     }
 
     private void updateSettings(int port) {
@@ -378,26 +256,14 @@ public final class SettingsView extends VBox {
     public void showLoading() {
         invalidateConfiguration();
 
-        operationStatusBar.setStatus(
-                "Loading settings...",
-                false,
-                true
-        );
+        operationStatusBar.setStatus("Loading settings...", false, true);
     }
 
     public void showSaving() {
-        operationStatusBar.setStatus(
-                "Saving settings...",
-                false,
-                true
-        );
+        operationStatusBar.setStatus("Saving settings...", false, true);
     }
 
     public void showError(String message) {
-        operationStatusBar.setStatus(
-                message,
-                true,
-                false
-        );
+        operationStatusBar.setStatus(message, true, false);
     }
 }

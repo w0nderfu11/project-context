@@ -1,21 +1,26 @@
 package io.github.w0nderfu11.projectcontext.core.mcp.tools;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.w0nderfu11.projectcontext.core.services.search.content.SearchContentService;
-import io.github.w0nderfu11.projectcontext.core.mcp.tools.SearchContentTool;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
+import io.github.w0nderfu11.projectcontext.core.services.limits.TraversalLimits;
+import io.github.w0nderfu11.projectcontext.core.services.search.content.ContentSearchLimits;
+import io.github.w0nderfu11.projectcontext.core.services.search.content.SearchContentService;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -25,17 +30,11 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @SuppressWarnings("UnnecessaryUnicodeEscape")
 class SearchContentToolTest {
-
     @TempDir
     Path tempDir;
 
@@ -49,16 +48,15 @@ class SearchContentToolTest {
         assertEquals(
                 "Searches text file contents recursively in a registered Project Context project "
                         + "using literal or regular expression matching, with optional surrounding "
-                        + "line context and bounded results.",
-                specification.description()
-        );
+                        + "line context and bounded results. Check summary.truncated and summary.limitReasons "
+                        + "for resource limits and summary.skipped for omitted entries and lines.",
+                specification.description());
     }
 
     @Test
     void shouldExposeToolAnnotations() throws IOException {
         SearchContentTool tool = tool(tempDir.toRealPath());
-        McpSchema.ToolAnnotations annotations =
-                tool.specification().tool().annotations();
+        McpSchema.ToolAnnotations annotations = tool.specification().tool().annotations();
 
         assertTrue(annotations.readOnlyHint());
         assertFalse(annotations.destructiveHint());
@@ -78,61 +76,31 @@ class SearchContentToolTest {
     void shouldDeclareRequiredArguments() throws IOException {
         SearchContentTool tool = tool(tempDir.toRealPath());
         McpSchema.Tool specification = tool.specification().tool();
-        JsonNode schema = McpJsonDefaults.getMapper().convertValue(
-                specification.inputSchema(),
-                JsonNode.class
-        );
+        JsonNode schema = McpJsonDefaults.getMapper().convertValue(specification.inputSchema(), JsonNode.class);
         JsonNode properties = schema.required("properties");
 
         assertEquals(7, properties.size());
-        assertEquals(
-                List.of(
-                        "projectName",
-                        "query",
-                        "extensions"
-                ),
-                specification.inputSchema().get("required")
-        );
+        assertEquals(List.of("projectName", "query", "extensions"), specification.inputSchema().get("required"));
         assertFalse(schema.required("additionalProperties").booleanValue());
         assertTrue(
                 McpJsonDefaults.getSchemaValidator()
                         .validateSchema(specification.inputSchema())
-                        .valid()
-        );
+                        .valid());
     }
 
     @Test
     void shouldDeclareOptionalDefaultsAndArgumentConstraints() throws IOException {
         SearchContentTool tool = tool(tempDir.toRealPath());
         McpSchema.Tool specification = tool.specification().tool();
-        JsonNode schema = McpJsonDefaults.getMapper().convertValue(
-                specification.inputSchema(),
-                JsonNode.class
-        );
+        JsonNode schema = McpJsonDefaults.getMapper().convertValue(specification.inputSchema(), JsonNode.class);
         JsonNode properties = schema.required("properties");
 
-        assertEquals(
-                1024,
-                properties.required("query")
-                        .required("maxLength")
-                        .intValue()
-        );
-        assertEquals(
-                1,
-                properties.required("extensions")
-                        .required("minItems")
-                        .intValue()
-        );
-        assertEquals(
-                "string",
-                properties.at("/extensions/items/type").textValue()
-        );
+        assertEquals(1024, properties.required("query").required("maxLength").intValue());
+        assertEquals(1, properties.required("extensions").required("minItems").intValue());
+        assertEquals("string", properties.at("/extensions/items/type").textValue());
         assertEquals("string", properties.at("/directoryPath/type").textValue());
         assertEquals("LITERAL", properties.at("/matchMode/default").textValue());
-        assertEquals(
-                jsonArray("LITERAL", "REGEX"),
-                properties.at("/matchMode/enum")
-        );
+        assertEquals(jsonArray("LITERAL", "REGEX"), properties.at("/matchMode/enum"));
         assertEquals("boolean", properties.at("/caseSensitive/type").textValue());
         assertFalse(properties.at("/caseSensitive/default").booleanValue());
         assertEquals("integer", properties.at("/contextLines/type").textValue());
@@ -145,10 +113,7 @@ class SearchContentToolTest {
     void shouldDeclareClosedNestedResultObjectsAndBounds() throws IOException {
         SearchContentTool tool = tool(tempDir.toRealPath());
         McpSchema.Tool specification = tool.specification().tool();
-        JsonNode schema = McpJsonDefaults.getMapper().convertValue(
-                specification.outputSchema(),
-                JsonNode.class
-        );
+        JsonNode schema = McpJsonDefaults.getMapper().convertValue(specification.outputSchema(), JsonNode.class);
         JsonNode file = schema.at("/properties/files/items");
         JsonNode match = file.at("/properties/matches/items");
         JsonNode context = match.at("/properties/contextBefore/items");
@@ -157,53 +122,27 @@ class SearchContentToolTest {
 
         assertObjectSchema(schema, List.of("files", "summary"));
         assertObjectSchema(file, List.of("filePath", "truncated", "matches"));
-        assertObjectSchema(
-                match,
-                List.of("lineNumber", "lineContent", "contextBefore", "contextAfter")
-        );
+        assertObjectSchema(match, List.of("lineNumber", "lineContent", "contextBefore", "contextAfter"));
         assertObjectSchema(context, List.of("lineNumber", "lineContent"));
         assertEquals(context, match.at("/properties/contextAfter/items"));
-        assertObjectSchema(
-                summary,
-                List.of(
-                        "filesScanned",
-                        "filesMatched",
-                        "totalMatches",
-                        "truncated",
-                        "limitReasons",
-                        "skipped"
-                )
-        );
+        assertObjectSchema(summary,
+                List.of("filesScanned", "filesMatched", "totalMatches", "truncated", "limitReasons", "skipped"));
         assertObjectSchema(
                 skipped,
-                List.of(
-                        "unreadableFiles",
-                        "invalidEncodingFiles",
-                        "oversizedLines",
-                        "inaccessibleDirectories"
-                )
-        );
+                List.of("unreadableFiles", "invalidEncodingFiles", "oversizedLines", "inaccessibleDirectories",
+                        "unclassifiedEntries"));
         assertEquals(1, match.at("/properties/lineNumber/minimum").intValue());
         assertEquals(1, context.at("/properties/lineNumber/minimum").intValue());
         assertEquals("boolean", file.at("/properties/truncated/type").textValue());
+        assertEquals("boolean", summary.at("/properties/truncated/type").textValue());
         assertEquals(
-                "boolean",
-                summary.at("/properties/truncated/type").textValue()
-        );
-        assertEquals(
-                jsonArray(
-                        "FILE_MATCH_LIMIT",
-                        "TOTAL_MATCH_LIMIT",
-                        "TIME_LIMIT",
-                        "RESPONSE_SIZE_LIMIT"
-                ),
-                summary.at("/properties/limitReasons/items/enum")
-        );
+                jsonArray("FILE_MATCH_LIMIT", "TOTAL_MATCH_LIMIT", "TIME_LIMIT", "RESPONSE_SIZE_LIMIT",
+                        "ENTRY_VISIT_LIMIT", "BUFFERED_ENTRY_LIMIT"),
+                summary.at("/properties/limitReasons/items/enum"));
         assertTrue(
                 McpJsonDefaults.getSchemaValidator()
                         .validateSchema(specification.outputSchema())
-                        .valid()
-        );
+                        .valid());
     }
 
     @Test
@@ -247,10 +186,7 @@ class SearchContentToolTest {
             Double rounded = Double.valueOf(token);
 
             assertEquals(rounded, request.arguments().get("contextLines"));
-            assertEquals(
-                    contextRequest(mapper, rounded.toString()).arguments(),
-                    request.arguments()
-            );
+            assertEquals(contextRequest(mapper, rounded.toString()).arguments(), request.arguments());
             McpSchema.CallToolResult result = tool.specification()
                     .callHandler()
                     .apply(null, request);
@@ -263,8 +199,7 @@ class SearchContentToolTest {
     void shouldRejectExactFractionsWhenTheRequestMapperPreservesPrecision() throws IOException {
         SearchContentTool tool = tool(tempDir.toRealPath());
         McpJsonMapper mapper = new JacksonMcpJsonMapper(
-                new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-        );
+                new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS));
 
         for (String token : List.of("1.00000000000000001", "5.00000000000000001", "1e-400")) {
             McpSchema.CallToolRequest request = contextRequest(mapper, token);
@@ -272,22 +207,15 @@ class SearchContentToolTest {
             assertEquals(new BigDecimal(token), request.arguments().get("contextLines"));
             assertError(
                     tool.specification().callHandler().apply(null, request),
-                    "contextLines must be an integer between 0 and 5"
-            );
+                    "contextLines must be an integer between 0 and 5");
         }
     }
 
     @Test
     void shouldRejectNullService() {
-        NullPointerException exception = assertThrows(
-                NullPointerException.class,
-                () -> new SearchContentTool(null)
-        );
+        NullPointerException exception = assertThrows(NullPointerException.class, () -> new SearchContentTool(null));
 
-        assertEquals(
-                "searchContentService must not be null",
-                exception.getMessage()
-        );
+        assertEquals("searchContentService must not be null", exception.getMessage());
     }
 
     @Test
@@ -328,10 +256,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -342,10 +267,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -378,10 +300,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
@@ -436,10 +355,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -461,10 +377,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -475,10 +388,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -489,10 +399,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "query must be a non-blank string of at most 1024 UTF-16 code units"
-        );
+        assertError(result, "query must be a non-blank string of at most 1024 UTF-16 code units");
     }
 
     @Test
@@ -712,10 +619,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
@@ -726,10 +630,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
@@ -773,10 +674,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool, arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
@@ -825,10 +723,7 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool(project), arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
@@ -867,22 +762,14 @@ class SearchContentToolTest {
 
         McpSchema.CallToolResult result = call(tool(project), arguments);
 
-        assertError(
-                result,
-                "directoryPath must identify an absolute project directory"
-        );
+        assertError(result, "directoryPath must identify an absolute project directory");
     }
 
     @Test
     void shouldRejectDeniedDirectoryWithoutDisclosingRuleOrPath() throws IOException {
         Path project = tempDir.toRealPath();
         Path directory = Files.createDirectory(project.resolve("private-rule"));
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of("private-rule")
-        );
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of(), List.of("private-rule"));
         SearchContentTool tool = tool(project, new PolicyConfiguration(rules, Map.of()));
         Map<String, Object> arguments = arguments();
         arguments.put("directoryPath", directory.toString());
@@ -907,10 +794,7 @@ class SearchContentToolTest {
         Map<String, Object> arguments = arguments();
         arguments.put("directoryPath", link.toString());
 
-        assertError(
-                call(tool(project), arguments),
-                "Access to the requested search scope is denied"
-        );
+        assertError(call(tool(project), arguments), "Access to the requested search scope is denied");
     }
 
     @Test
@@ -918,17 +802,8 @@ class SearchContentToolTest {
         Path project = tempDir.toRealPath();
         Files.writeString(project.resolve("private.txt"), "X private");
         Path visible = Files.writeString(project.resolve("visible.txt"), "X");
-        PolicyRules rules = new PolicyRules(
-                List.of("private.txt"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-        SearchContentTool tool = tool(
-                project,
-                new PolicyConfiguration(rules, Map.of())
-        );
-
+        PolicyRules rules = new PolicyRules(List.of("private.txt"), List.of(), List.of(), List.of());
+        SearchContentTool tool = tool(project, new PolicyConfiguration(rules, Map.of()));
         McpSchema.CallToolResult result = call(tool, arguments());
         JsonNode body = structured(result);
 
@@ -945,17 +820,8 @@ class SearchContentToolTest {
         Path project = tempDir.toRealPath();
         Files.writeString(project.resolve("private.txt"), "X private");
         Path visible = Files.writeString(project.resolve("visible.txt"), "X");
-        PolicyRules rules = new PolicyRules(
-                List.of(),
-                List.of(),
-                List.of("private.txt"),
-                List.of()
-        );
-        SearchContentTool tool = tool(
-                project,
-                new PolicyConfiguration(PolicyRules.empty(), Map.of("project", rules))
-        );
-
+        PolicyRules rules = new PolicyRules(List.of(), List.of(), List.of("private.txt"), List.of());
+        SearchContentTool tool = tool(project, new PolicyConfiguration(PolicyRules.empty(), Map.of("project", rules)));
         McpSchema.CallToolResult result = call(tool, arguments());
         JsonNode body = structured(result);
 
@@ -981,22 +847,11 @@ class SearchContentToolTest {
         assertEquals(file.toString(), body.at("/files/0/filePath").textValue());
         assertEquals(1, body.at("/summary/totalMatches").intValue());
         assertEquals(1, body.at("/files/0/matches/0/lineNumber").intValue());
-        assertEquals(
-                "  A.+  ",
-                body.at("/files/0/matches/0/lineContent").textValue()
-        );
-        assertEquals(
-                jsonArray(),
-                body.at("/files/0/matches/0/contextBefore")
-        );
-        assertEquals(
-                jsonArray(),
-                body.at("/files/0/matches/0/contextAfter")
-        );
-        assertEquals(
-                "Files scanned: 1, files matched: 1, matches: 1, status: complete",
-                ((McpSchema.TextContent) result.content().getFirst()).text()
-        );
+        assertEquals("  A.+  ", body.at("/files/0/matches/0/lineContent").textValue());
+        assertEquals(jsonArray(), body.at("/files/0/matches/0/contextBefore"));
+        assertEquals(jsonArray(), body.at("/files/0/matches/0/contextAfter"));
+        assertEquals("Files scanned: 1, files matched: 1, matches: 1, status: complete",
+                ((McpSchema.TextContent) result.content().getFirst()).text());
     }
 
     @Test
@@ -1065,18 +920,12 @@ class SearchContentToolTest {
 
         JsonNode body = structured(call(tool(project), arguments()));
 
-        assertEquals(
-                jsonArray(),
-                body.required("files")
-        );
+        assertEquals(jsonArray(), body.required("files"));
         assertEquals(1, body.at("/summary/filesScanned").intValue());
         assertEquals(0, body.at("/summary/filesMatched").intValue());
         assertEquals(0, body.at("/summary/totalMatches").intValue());
         assertFalse(body.at("/summary/truncated").booleanValue());
-        assertEquals(
-                jsonArray(),
-                body.at("/summary/limitReasons")
-        );
+        assertEquals(jsonArray(), body.at("/summary/limitReasons"));
     }
 
     @Test
@@ -1094,19 +943,12 @@ class SearchContentToolTest {
 
         assertTrue(
                 McpJsonDefaults.getSchemaValidator()
-                        .validate(
-                                tool.specification().tool().outputSchema(),
-                                body
-                        )
-                        .valid()
-        );
+                        .validate(tool.specification().tool().outputSchema(), body)
+                        .valid());
         assertEquals(2, match.required("lineNumber").intValue());
         assertEquals(line, match.required("lineContent").textValue());
         assertEquals(1, match.at("/contextBefore/0/lineNumber").intValue());
-        assertEquals(
-                "first",
-                match.at("/contextBefore/0/lineContent").textValue()
-        );
+        assertEquals("first", match.at("/contextBefore/0/lineContent").textValue());
         assertEquals(3, match.at("/contextAfter/0/lineNumber").intValue());
         assertEquals("last", match.at("/contextAfter/0/lineContent").textValue());
     }
@@ -1125,14 +967,9 @@ class SearchContentToolTest {
         assertTrue(body.at("/files/0/truncated").booleanValue());
         assertFalse(body.at("/files/1/truncated").booleanValue());
         assertEquals(30, body.at("/files/0/matches").size());
-        assertEquals(
-                jsonArray("FILE_MATCH_LIMIT"),
-                body.at("/summary/limitReasons")
-        );
-        assertEquals(
-                "Files scanned: 2, files matched: 2, matches: 31, status: partial",
-                ((McpSchema.TextContent) result.content().getFirst()).text()
-        );
+        assertEquals(jsonArray("FILE_MATCH_LIMIT"), body.at("/summary/limitReasons"));
+        assertEquals("Files scanned: 2, files matched: 2, matches: 31, status: partial",
+                ((McpSchema.TextContent) result.content().getFirst()).text());
     }
 
     @Test
@@ -1145,13 +982,10 @@ class SearchContentToolTest {
         JsonNode body = structured(call(tool(project), arguments()));
 
         assertEquals(100, body.at("/summary/totalMatches").intValue());
-        assertEquals(4, body.at("/summary/filesScanned").intValue());
+        assertEquals(5, body.at("/summary/filesScanned").intValue());
         assertTrue(body.at("/summary/truncated").booleanValue());
-        assertTrue(body.at("/files/3/truncated").booleanValue());
-        assertEquals(
-                jsonArray("TOTAL_MATCH_LIMIT"),
-                body.at("/summary/limitReasons")
-        );
+        assertFalse(body.at("/files/3/truncated").booleanValue());
+        assertEquals(jsonArray("TOTAL_MATCH_LIMIT"), body.at("/summary/limitReasons"));
     }
 
     @Test
@@ -1160,46 +994,29 @@ class SearchContentToolTest {
         String line = "X\t\"\\\u0001\uD83D\uDE00\u6F22".repeat(600);
 
         for (int index = 0; index < 4; index++) {
-            Files.writeString(
-                    project.resolve("\u6F22" + index + ".txt"),
-                    (line + "\n").repeat(30)
-            );
+            Files.writeString(project.resolve("\u6F22" + index + ".txt"), (line + "\n").repeat(30));
         }
 
         Map<String, Object> arguments = arguments();
         arguments.put("contextLines", 5);
         SearchContentTool tool = tool(project);
-
         McpSchema.CallToolResult result = call(tool, arguments);
         JsonNode body = structured(result);
-        byte[] bytes = McpJsonDefaults.getMapper()
-                .writeValueAsBytes(result.structuredContent());
+        byte[] bytes = McpJsonDefaults.getMapper().writeValueAsBytes(result.structuredContent());
 
         assertTrue(bytes.length > 100_000);
         assertTrue(bytes.length <= 262_144);
-        assertEquals(
-                jsonArray("RESPONSE_SIZE_LIMIT"),
-                body.at("/summary/limitReasons")
-        );
+        assertEquals(jsonArray("RESPONSE_SIZE_LIMIT"), body.at("/summary/limitReasons"));
         assertTrue(body.at("/summary/truncated").booleanValue());
         assertTrue(body.at("/files/0/truncated").booleanValue());
-        assertEquals(
-                line,
-                body.at("/files/0/matches/0/contextAfter/0/lineContent").textValue()
-        );
-        assertEquals(
-                body,
-                McpJsonDefaults.getMapper().readValue(bytes, JsonNode.class)
-        );
+        assertEquals(line, body.at("/files/0/matches/0/contextAfter/0/lineContent").textValue());
+        assertEquals(body, McpJsonDefaults.getMapper().readValue(bytes, JsonNode.class));
         assertTrue(
                 McpJsonDefaults.getSchemaValidator()
-                        .validate(
-                                tool.specification().tool().outputSchema(),
-                                body
-                        )
-                        .valid()
-        );
+                        .validate(tool.specification().tool().outputSchema(), body)
+                        .valid());
         McpSchema.TextContent summary = (McpSchema.TextContent) result.content().getFirst();
+
         assertTrue(summary.text().length() < 100);
     }
 
@@ -1208,45 +1025,40 @@ class SearchContentToolTest {
         Path project = tempDir.toRealPath();
         Files.writeString(project.resolve("a.txt"), "X".repeat(5001) + "\nX");
 
-        JsonNode body = structured(call(tool(project), arguments()));
+        McpSchema.CallToolResult result = call(tool(project), arguments());
+        JsonNode body = structured(result);
 
-        assertTrue(body.at("/summary/truncated").booleanValue());
-        assertTrue(body.at("/files/0/truncated").booleanValue());
+        assertTrue(((McpSchema.TextContent) result.content().getFirst()).text().endsWith("status: partial"));
+
+        assertFalse(body.at("/summary/truncated").booleanValue());
+        assertFalse(body.at("/files/0/truncated").booleanValue());
         assertEquals(1, body.at("/summary/skipped/oversizedLines").intValue());
         assertEquals(2, body.at("/files/0/matches/0/lineNumber").intValue());
         assertEquals(1, body.at("/summary/totalMatches").intValue());
-        assertEquals(
-                jsonArray(),
-                body.at("/summary/limitReasons")
-        );
+        assertEquals(jsonArray(), body.at("/summary/limitReasons"));
     }
 
     @Test
     void shouldReturnPartialSuccessForInvalidUtf8() throws IOException {
         Path project = tempDir.toRealPath();
-        Files.write(project.resolve("bad.txt"), new byte[]{(byte) 0xC3, 0x28});
+        Files.write(project.resolve("bad.txt"), new byte[] {(byte) 0xC3, 0x28});
         Files.writeString(project.resolve("good.txt"), "X");
 
-        JsonNode body = structured(call(tool(project), arguments()));
+        McpSchema.CallToolResult result = call(tool(project), arguments());
+        JsonNode body = structured(result);
 
-        assertTrue(body.at("/summary/truncated").booleanValue());
-        assertEquals(
-                1,
-                body.at("/summary/skipped/invalidEncodingFiles").intValue()
-        );
+        assertTrue(((McpSchema.TextContent) result.content().getFirst()).text().endsWith("status: partial"));
+
+        assertFalse(body.at("/summary/truncated").booleanValue());
+        assertEquals(1, body.at("/summary/skipped/invalidEncodingFiles").intValue());
         assertEquals(2, body.at("/summary/filesScanned").intValue());
         assertEquals(1, body.at("/summary/filesMatched").intValue());
         assertEquals(1, body.at("/summary/totalMatches").intValue());
-        assertEquals(
-                jsonArray(),
-                body.at("/summary/limitReasons")
-        );
+        assertEquals(jsonArray(), body.at("/summary/limitReasons"));
     }
 
     @Test
-    void shouldAcceptACompoundExtensionWithInternalSpaceInTheSchemaAndSearch()
-            throws IOException {
-
+    void shouldAcceptACompoundExtensionWithInternalSpaceInTheSchemaAndSearch() throws IOException {
         Path project = tempDir.toRealPath();
         Files.writeString(project.resolve("archive.A B.gz"), "X");
         SearchContentTool tool = tool(project);
@@ -1255,12 +1067,8 @@ class SearchContentToolTest {
 
         assertTrue(
                 McpJsonDefaults.getSchemaValidator()
-                        .validate(
-                                tool.specification().tool().inputSchema(),
-                                arguments
-                        )
-                        .valid()
-        );
+                        .validate(tool.specification().tool().inputSchema(), arguments)
+                        .valid());
         JsonNode body = structured(call(tool, arguments));
 
         assertEquals(1, body.at("/summary/totalMatches").intValue());
@@ -1274,67 +1082,66 @@ class SearchContentToolTest {
 
         assertFalse(
                 McpJsonDefaults.getSchemaValidator()
-                        .validate(
-                                tool.specification().tool().inputSchema(),
-                                arguments
-                        )
-                        .valid()
-        );
-        assertError(
-                call(tool, arguments),
-                "extensions must contain valid file extensions"
-        );
+                        .validate(tool.specification().tool().inputSchema(), arguments)
+                        .valid());
+        assertError(call(tool, arguments), "extensions must contain valid file extensions");
+    }
+
+    @Test
+    void shouldUseConfiguredContentLimitsForSchemaValidationAndResults() throws IOException {
+        Path root = tempDir.toRealPath();
+        Files.writeString(root.resolve("sample.txt"), "X\nX\nX");
+
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", root));
+        ContentSearchLimits limits = new ContentSearchLimits(2, 1, 10, 2, 5, 2048, 4, TraversalLimits.DEFAULT);
+        SearchContentTool tool = new SearchContentTool(
+                new SearchContentService(
+                        registry, new ProjectAccessPolicy(registry, PolicyConfiguration.empty()), limits));
+
+        JsonNode schema = new ObjectMapper().valueToTree(tool.specification().tool().inputSchema());
+
+        assertEquals(2, schema.at("/properties/query/maxLength").intValue());
+        assertEquals(1, schema.at("/properties/contextLines/maximum").intValue());
+        assertTrue(schema.required("description").textValue().contains("4 buffered entries"));
+
+        Map<String, Object> arguments = arguments();
+        JsonNode result = structured(call(tool, arguments));
+
+        assertEquals(2, result.at("/summary/totalMatches").intValue());
+        assertEquals("FILE_MATCH_LIMIT", result.at("/summary/limitReasons/0").textValue());
+
+        arguments.put("query", "XXX");
+        assertError(call(tool, arguments), "query must be a non-blank string of at most 2 UTF-16 code units");
+        arguments.put("query", "X");
+        arguments.put("contextLines", 2);
+        assertError(call(tool, arguments), "contextLines must be an integer between 0 and 1");
     }
 
     private SearchContentTool tool(Path project) throws IOException {
         return tool(project, PolicyConfiguration.empty());
     }
 
-    private SearchContentTool tool(
-            Path project,
-            PolicyConfiguration configuration
-    ) throws IOException {
-        ProjectRegistry registry = new ProjectRegistry(
-                Map.of("project", project)
-        );
-        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(
-                registry,
-                configuration
-        );
-        SearchContentService service = new SearchContentService(
-                registry,
-                accessPolicy
-        );
+    private SearchContentTool tool(Path project, PolicyConfiguration configuration) throws IOException {
+        ProjectRegistry registry = new ProjectRegistry(Map.of("project", project));
+        ProjectAccessPolicy accessPolicy = new ProjectAccessPolicy(registry, configuration);
+        SearchContentService service = new SearchContentService(registry, accessPolicy);
 
         return new SearchContentTool(service);
     }
 
     private static Map<String, Object> arguments() {
-        return new HashMap<>(Map.of(
-                "projectName", "project",
-                "query", "X",
-                "extensions", List.of("txt")
-        ));
+        return new HashMap<>(Map.of("projectName", "project", "query", "X", "extensions", List.of("txt")));
     }
 
-    private static McpSchema.CallToolResult call(
-            SearchContentTool tool,
-            Map<String, Object> arguments
-    ) {
-        McpSchema.CallToolRequest request =
-                McpSchema.CallToolRequest.builder("search_content")
-                        .arguments(arguments)
-                        .build();
+    private static McpSchema.CallToolResult call(SearchContentTool tool, Map<String, Object> arguments) {
+        McpSchema.CallToolRequest request = McpSchema.CallToolRequest.builder("search_content")
+                .arguments(arguments)
+                .build();
 
-        return tool.specification()
-                .callHandler()
-                .apply(null, request);
+        return tool.specification().callHandler().apply(null, request);
     }
 
-    private static McpSchema.CallToolRequest contextRequest(
-            McpJsonMapper mapper,
-            String number
-    ) throws IOException {
+    private static McpSchema.CallToolRequest contextRequest(McpJsonMapper mapper, String number) throws IOException {
         String json = """
                 {
                   "jsonrpc": "2.0",
@@ -1351,8 +1158,7 @@ class SearchContentToolTest {
                   }
                 }
                 """.formatted(number);
-        McpSchema.JSONRPCRequest request =
-                (McpSchema.JSONRPCRequest) McpSchema.deserializeJsonRpcMessage(mapper, json);
+        McpSchema.JSONRPCRequest request = (McpSchema.JSONRPCRequest) McpSchema.deserializeJsonRpcMessage(mapper, json);
 
         return mapper.convertValue(request.params(), McpSchema.CallToolRequest.class);
     }
@@ -1371,29 +1177,17 @@ class SearchContentToolTest {
         return McpJsonDefaults.getMapper().convertValue(values, JsonNode.class);
     }
 
-    private static void assertObjectSchema(
-            JsonNode schema,
-            List<String> required
-    ) {
+    private static void assertObjectSchema(JsonNode schema, List<String> required) {
         assertEquals("object", schema.required("type").textValue());
         assertFalse(schema.required("additionalProperties").booleanValue());
         assertEquals(required.size(), schema.required("properties").size());
-        assertEquals(
-                McpJsonDefaults.getMapper().convertValue(required, JsonNode.class),
-                schema.required("required")
-        );
+        assertEquals(McpJsonDefaults.getMapper().convertValue(required, JsonNode.class), schema.required("required"));
     }
 
-    private static void assertError(
-            McpSchema.CallToolResult result,
-            String expectedMessage
-    ) {
+    private static void assertError(McpSchema.CallToolResult result, String expectedMessage) {
         assertTrue(result.isError());
         assertNull(result.structuredContent());
         assertEquals(1, result.content().size());
-        assertEquals(
-                expectedMessage,
-                ((McpSchema.TextContent) result.content().getFirst()).text()
-        );
+        assertEquals(expectedMessage, ((McpSchema.TextContent) result.content().getFirst()).text());
     }
 }

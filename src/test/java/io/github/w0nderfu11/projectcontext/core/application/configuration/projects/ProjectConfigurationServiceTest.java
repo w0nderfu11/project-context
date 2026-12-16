@@ -1,12 +1,17 @@
 package io.github.w0nderfu11.projectcontext.core.application.configuration.projects;
 
-import io.github.w0nderfu11.projectcontext.core.infrastructure.configuration.JsonConfigurationStore;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyRules;
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
+import io.github.w0nderfu11.projectcontext.core.infrastructure.configuration.JsonConfigurationStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -18,27 +23,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProjectConfigurationServiceTest {
-
     @TempDir
     Path tempDir;
 
     @Test
     void shouldLoadExistingConfiguration() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfiguration initial = new ProjectConfiguration(
-                Map.of("first", project.toString())
-        );
-
+        ProjectConfiguration initial = new ProjectConfiguration(Map.of("first", project.toString()));
         ProjectConfigurationStore store = store(initial);
         ProjectConfigurationService service = service(store);
 
@@ -47,13 +42,9 @@ class ProjectConfigurationServiceTest {
 
     @Test
     void shouldAddProjectsAndPersistConfiguration() throws IOException {
-        ProjectConfigurationStore store = store(
-                ProjectConfiguration.empty()
-        );
-
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
         ProjectConfigurationService service = service(store);
         ProjectConfiguration original = service.getConfiguration();
-
         Path first = createProject("first");
         Path second = createProject("second");
 
@@ -61,54 +52,57 @@ class ProjectConfigurationServiceTest {
         service.addProject("second", second);
 
         assertEquals(
-                Map.of(
-                        "first", first.toString(),
-                        "second", second.toString()
-                ),
-                service.getConfiguration().projects()
-        );
+                Map.of("first", first.toString(), "second", second.toString()), service.getConfiguration().projects());
 
-        assertEquals(
-                service.getConfiguration(),
-                store.load()
-        );
-
-        assertEquals(
-                ProjectConfiguration.empty(),
-                original
-        );
+        assertEquals(service.getConfiguration(), store.load());
+        assertEquals(ProjectConfiguration.empty(), original);
 
         ProjectConfigurationService restarted = service(store);
 
+        assertEquals(service.getConfiguration(), restarted.getConfiguration());
+    }
+
+    @Test
+    void shouldPersistCanonicalRootAndKeepExistingProjects() throws IOException {
+        Path first = createProject("first");
+        Path second = createProject("second");
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", first.toString())));
+        ProjectConfigurationService service = service(store);
+
+        service.addProject("second", second.resolve("."));
+
         assertEquals(
-                service.getConfiguration(),
-                restarted.getConfiguration()
-        );
+                Map.of("first", first.toString(), "second", second.toRealPath().toString()), store.load().projects());
+        assertEquals(service.getConfiguration(), service(store).getConfiguration());
+    }
+
+    @Test
+    void shouldPersistActualCaseForCaseInsensitiveAlias() throws IOException {
+        Path root = createProject("Project");
+        Path alias = root.resolveSibling("project");
+
+        assumeTrue(Files.exists(alias), "Case-insensitive alias required");
+
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
+        ProjectConfigurationService service = service(store);
+
+        service.addProject("project", alias);
+
+        assertEquals(root.toRealPath().toString(), store.load().projects().get("project"));
     }
 
     @Test
     void shouldRejectDuplicateProjectName() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", first.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", first.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.addProject("first", second)
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.addProject("first", second));
 
-        assertEquals(
-                "project is already registered: first",
-                exception.getMessage()
-        );
+        assertEquals("project is already registered: first", exception.getMessage());
 
         assertSame(snapshot, service.getConfiguration());
         assertEquals(snapshot, store.load());
@@ -116,29 +110,14 @@ class ProjectConfigurationServiceTest {
 
     @Test
     void shouldRejectInvalidArgumentsOnAddition() throws IOException {
-        ProjectConfigurationStore store = store(
-                ProjectConfiguration.empty()
-        );
-
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
-
         Path project = createProject("first");
 
-        assertThrows(
-                NullPointerException.class,
-                () -> service.addProject(null, project)
-        );
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.addProject(" ", project)
-        );
-
-        assertThrows(
-                NullPointerException.class,
-                () -> service.addProject("first", null)
-        );
+        assertThrows(NullPointerException.class, () -> service.addProject(null, project));
+        assertThrows(IllegalArgumentException.class, () -> service.addProject(" ", project));
+        assertThrows(NullPointerException.class, () -> service.addProject("first", null));
 
         assertSame(snapshot, service.getConfiguration());
         assertEquals(snapshot, store.load());
@@ -146,26 +125,13 @@ class ProjectConfigurationServiceTest {
 
     @Test
     void shouldRejectInvalidProjectRoots() throws IOException {
-        ProjectConfigurationStore store = store(
-                ProjectConfiguration.empty()
-        );
-
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
+        Path regularFile = Files.createFile(tempDir.resolve("project.txt"));
 
-        Path regularFile = Files.createFile(
-                tempDir.resolve("project.txt")
-        );
-
-        for (Path root : List.of(
-                Path.of("relative-project"),
-                tempDir.resolve("missing-project"),
-                regularFile
-        )) {
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> service.addProject("first", root)
-            );
+        for (Path root : List.of(Path.of("relative-project"), tempDir.resolve("missing-project"), regularFile)) {
+            assertThrows(IllegalArgumentException.class, () -> service.addProject("first", root));
 
             assertSame(snapshot, service.getConfiguration());
             assertEquals(snapshot, store.load());
@@ -173,82 +139,40 @@ class ProjectConfigurationServiceTest {
     }
 
     @Test
-    void shouldRemoveRegistrationWithoutDeletingProjectFiles()
-            throws IOException {
-
+    void shouldRemoveRegistrationWithoutDeletingProjectFiles() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
-
-        Path file = Files.writeString(
-                first.resolve("original.txt"),
-                "original content"
-        );
+        Path file = Files.writeString(first.resolve("original.txt"), "original content");
 
         ProjectConfiguration initial = new ProjectConfiguration(
-                Map.of(
-                        "first", first.toString(),
-                        "second", second.toString()
-                )
-        );
+                Map.of("first", first.toString(), "second", second.toString()));
 
         ProjectConfigurationStore store = store(initial);
         ProjectConfigurationService service = service(store);
-
-        ProjectRegistry activeRegistry = new ProjectRegistry(
-                initial.toProjectPaths()
-        );
+        ProjectRegistry activeRegistry = new ProjectRegistry(initial.toProjectPaths());
 
         service.removeProject("first");
 
-        assertEquals(
-                Map.of("second", second.toString()),
-                service.getConfiguration().projects()
-        );
-
-        assertEquals(
-                service.getConfiguration(),
-                store.load()
-        );
+        assertEquals(Map.of("second", second.toString()), service.getConfiguration().projects());
+        assertEquals(service.getConfiguration(), store.load());
 
         assertTrue(Files.isDirectory(first));
         assertEquals("original content", Files.readString(file));
-
-        assertEquals(
-                List.of("first", "second"),
-                activeRegistry.getProjectNames()
-        );
-
-        assertEquals(
-                first.toRealPath(),
-                activeRegistry.getRoot("first")
-        );
-
+        assertEquals(List.of("first", "second"), activeRegistry.getProjectNames());
+        assertEquals(first.toRealPath(), activeRegistry.getRoot("first"));
         assertEquals(2, initial.projects().size());
     }
 
     @Test
     void shouldRemoveLastRegisteredProject() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
 
         service.removeProject("first");
 
-        assertEquals(
-                ProjectConfiguration.empty(),
-                service.getConfiguration()
-        );
-
-        assertEquals(
-                ProjectConfiguration.empty(),
-                store.load()
-        );
+        assertEquals(ProjectConfiguration.empty(), service.getConfiguration());
+        assertEquals(ProjectConfiguration.empty(), store.load());
 
         assertTrue(Files.isDirectory(project));
     }
@@ -256,122 +180,59 @@ class ProjectConfigurationServiceTest {
     @Test
     void shouldRejectInvalidArgumentsOnRemoval() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
-        assertThrows(
-                NullPointerException.class,
-                () -> service.removeProject(null)
-        );
+        assertThrows(NullPointerException.class, () -> service.removeProject(null));
+        assertThrows(IllegalArgumentException.class, () -> service.removeProject(" "));
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.removeProject(" ")
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.removeProject("unknown"));
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.removeProject("unknown")
-        );
-
-        assertEquals(
-                "project is not registered: unknown",
-                exception.getMessage()
-        );
+        assertEquals("project is not registered: unknown", exception.getMessage());
 
         assertSame(snapshot, service.getConfiguration());
         assertEquals(snapshot, store.load());
     }
 
     @Test
-    void shouldRejectRemovalWhenProjectHasPersistedPolicy()
-            throws IOException {
-
+    void shouldRejectRemovalWhenProjectHasPersistedPolicy() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
+        PolicyRules rules = new PolicyRules(List.of("secret.txt"), List.of(), List.of(), List.of());
 
-        PolicyRules rules = new PolicyRules(
-                List.of("secret.txt"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-
-        for (PolicyRules projectRules : List.of(
-                rules,
-                PolicyRules.empty()
-        )) {
-            PolicyConfiguration policy = new PolicyConfiguration(
-                    PolicyRules.empty(),
-                    Map.of("first", projectRules)
-            );
+        for (PolicyRules projectRules : List.of(rules, PolicyRules.empty())) {
+            PolicyConfiguration policy = new PolicyConfiguration(PolicyRules.empty(), Map.of("first", projectRules));
 
             savePolicy(policy);
 
             byte[] originalPolicy = Files.readAllBytes(policyPath());
 
-            IllegalArgumentException exception = assertThrows(
-                    IllegalArgumentException.class,
-                    () -> service.removeProject("first")
-            );
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                    () -> service.removeProject("first"));
 
-            assertEquals(
-                    "project has an access policy configuration: first",
-                    exception.getMessage()
-            );
+            assertEquals("project has an access policy configuration: first", exception.getMessage());
 
             assertSame(snapshot, service.getConfiguration());
             assertEquals(snapshot, store.load());
 
-            assertArrayEquals(
-                    originalPolicy,
-                    Files.readAllBytes(policyPath())
-            );
+            assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
         }
     }
 
     @Test
-    void shouldRemoveProjectAndPreserveUnrelatedPolicy()
-            throws IOException {
-
+    void shouldRemoveProjectAndPreserveUnrelatedPolicy() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
 
         ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of(
-                                "first", first.toString(),
-                                "second", second.toString()
-                        )
-                )
-        );
+                new ProjectConfiguration(Map.of("first", first.toString(), "second", second.toString())));
 
-        PolicyRules rules = new PolicyRules(
-                List.of("secret.txt"),
-                List.of(),
-                List.of(),
-                List.of()
-        );
-
-        PolicyConfiguration policy = new PolicyConfiguration(
-                rules,
-                Map.of("second", rules)
-        );
+        PolicyRules rules = new PolicyRules(List.of("secret.txt"), List.of(), List.of(), List.of());
+        PolicyConfiguration policy = new PolicyConfiguration(rules, Map.of("second", rules));
 
         savePolicy(policy);
 
@@ -381,38 +242,21 @@ class ProjectConfigurationServiceTest {
 
         service.removeProject("first");
 
-        assertEquals(
-                Map.of("second", second.toString()),
-                store.load().projects()
-        );
+        assertEquals(Map.of("second", second.toString()), store.load().projects());
 
-        assertArrayEquals(
-                originalPolicy,
-                Files.readAllBytes(policyPath())
-        );
+        assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
     }
 
     @Test
-    void shouldRejectRemovalWhenPolicyConfigurationIsMissing()
-            throws IOException {
-
+    void shouldRejectRemovalWhenPolicyConfigurationIsMissing() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
         Files.delete(policyPath());
 
-        assertThrows(
-                NoSuchFileException.class,
-                () -> service.removeProject("first")
-        );
+        assertThrows(NoSuchFileException.class, () -> service.removeProject("first"));
 
         assertSame(snapshot, service.getConfiguration());
         assertEquals(snapshot, store.load());
@@ -420,26 +264,15 @@ class ProjectConfigurationServiceTest {
     }
 
     @Test
-    void shouldRejectRemovalWhenPolicyConfigurationIsInvalid()
-            throws IOException {
-
+    void shouldRejectRemovalWhenPolicyConfigurationIsInvalid() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
         Files.writeString(policyPath(), "{");
 
-        assertThrows(
-                IOException.class,
-                () -> service.removeProject("first")
-        );
+        assertThrows(IOException.class, () -> service.removeProject("first"));
 
         assertSame(snapshot, service.getConfiguration());
         assertEquals(snapshot, store.load());
@@ -447,43 +280,21 @@ class ProjectConfigurationServiceTest {
     }
 
     @Test
-    void shouldKeepLastSavedSnapshotOnFailureAndAllowRetry()
-            throws IOException {
-
+    void shouldKeepLastSavedSnapshotOnFailureAndAllowRetry() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", first.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", first.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
-
         Path file = projectsPath();
-
-        Path backup = Files.move(
-                file,
-                tempDir.toRealPath().resolve("backup.json")
-        );
+        Path backup = Files.move(file, tempDir.toRealPath().resolve("backup.json"));
 
         Files.createDirectory(file);
 
-        Path marker = Files.createFile(
-                file.resolve("marker")
-        );
+        Path marker = Files.createFile(file.resolve("marker"));
 
-        assertThrows(
-                IOException.class,
-                () -> service.addProject("second", second)
-        );
-
-        assertThrows(
-                IOException.class,
-                () -> service.removeProject("first")
-        );
+        assertThrows(IOException.class, () -> service.addProject("second", second));
+        assertThrows(IOException.class, () -> service.removeProject("first"));
 
         assertSame(snapshot, service.getConfiguration());
         assertTrue(Files.exists(marker));
@@ -497,28 +308,16 @@ class ProjectConfigurationServiceTest {
         service.addProject("second", second);
         service.removeProject("first");
 
-        assertEquals(
-                Map.of("second", second.toString()),
-                service.getConfiguration().projects()
-        );
-
-        assertEquals(
-                service.getConfiguration(),
-                store.load()
-        );
+        assertEquals(Map.of("second", second.toString()), service.getConfiguration().projects());
+        assertEquals(service.getConfiguration(), store.load());
     }
 
     @Test
     void shouldRetainBothConcurrentAdditions() throws Exception {
-        ProjectConfigurationStore store = store(
-                ProjectConfiguration.empty()
-        );
-
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
         ProjectConfigurationService service = service(store);
-
         Path firstProject = createProject("first");
         Path secondProject = createProject("second");
-
         CountDownLatch start = new CountDownLatch(1);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
@@ -541,55 +340,30 @@ class ProjectConfigurationServiceTest {
         }
 
         assertEquals(
-                Map.of(
-                        "first", firstProject.toString(),
-                        "second", secondProject.toString()
-                ),
-                service.getConfiguration().projects()
-        );
+                Map.of("first", firstProject.toString(), "second", secondProject.toString()),
+                service.getConfiguration().projects());
 
-        assertEquals(
-                service.getConfiguration(),
-                store.load()
-        );
+        assertEquals(service.getConfiguration(), store.load());
     }
 
     @Test
     void shouldRejectNullConstructorArguments() throws IOException {
-        ProjectConfigurationStore store = store(
-                ProjectConfiguration.empty()
-        );
-
+        ProjectConfigurationStore store = store(ProjectConfiguration.empty());
         Path policyFile = policyPath();
 
-        assertThrows(
-                NullPointerException.class,
-                () -> new ProjectConfigurationService(null, policyFile)
-        );
-
-        assertThrows(
-                NullPointerException.class,
-                () -> new ProjectConfigurationService(store, null)
-        );
+        assertThrows(NullPointerException.class, () -> new ProjectConfigurationService(null, policyFile));
+        assertThrows(NullPointerException.class, () -> new ProjectConfigurationService(store, null));
     }
 
     @Test
-    void shouldFailInitializationWhenConfigurationIsMissing()
-            throws IOException {
+    void shouldFailInitializationWhenConfigurationIsMissing() throws IOException {
+        ProjectConfigurationStore store = new ProjectConfigurationStore(projectsPath());
 
-        ProjectConfigurationStore store =
-                new ProjectConfigurationStore(projectsPath());
-
-        assertThrows(
-                NoSuchFileException.class,
-                () -> service(store)
-        );
+        assertThrows(NoSuchFileException.class, () -> service(store));
     }
 
     private Path createProject(String name) throws IOException {
-        return Files.createDirectory(
-                tempDir.toRealPath().resolve(name)
-        );
+        return Files.createDirectory(tempDir.toRealPath().resolve(name));
     }
 
     private Path projectsPath() throws IOException {
@@ -600,12 +374,8 @@ class ProjectConfigurationServiceTest {
         return tempDir.toRealPath().resolve("policy.json");
     }
 
-    private ProjectConfigurationStore store(
-            ProjectConfiguration initial
-    ) throws IOException {
-
-        ProjectConfigurationStore store =
-                new ProjectConfigurationStore(projectsPath());
+    private ProjectConfigurationStore store(ProjectConfiguration initial) throws IOException {
+        ProjectConfigurationStore store = new ProjectConfigurationStore(projectsPath());
 
         store.save(initial);
         savePolicy(PolicyConfiguration.empty());
@@ -613,59 +383,30 @@ class ProjectConfigurationServiceTest {
         return store;
     }
 
-    private ProjectConfigurationService service(
-            ProjectConfigurationStore store
-    ) throws IOException {
-
-        return new ProjectConfigurationService(
-                store,
-                policyPath()
-        );
+    private ProjectConfigurationService service(ProjectConfigurationStore store) throws IOException {
+        return new ProjectConfigurationService(store, policyPath());
     }
 
-    private void savePolicy(PolicyConfiguration configuration)
-            throws IOException {
-
+    private void savePolicy(PolicyConfiguration configuration) throws IOException {
         JsonConfigurationStore<PolicyConfiguration> store =
-                new JsonConfigurationStore<>(
-                        policyPath(),
-                        PolicyConfiguration.class,
-                        "Policy configuration"
-                );
+                new JsonConfigurationStore<>(policyPath(), PolicyConfiguration.class, "Policy configuration");
 
         store.save(configuration);
     }
 
     @Test
-    void shouldRemoveProjectWhoseDirectoryNoLongerExists()
-            throws IOException {
-
+    void shouldRemoveProjectWhoseDirectoryNoLongerExists() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
 
         ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of(
-                                "first", first.toString(),
-                                "second", second.toString()
-                        )
-                )
-        );
+                new ProjectConfiguration(Map.of("first", first.toString(), "second", second.toString())));
 
         ProjectConfigurationService service = service(store);
 
         PolicyConfiguration policy = new PolicyConfiguration(
                 PolicyRules.empty(),
-                Map.of(
-                        "second",
-                        new PolicyRules(
-                                List.of("secret.txt"),
-                                List.of(),
-                                List.of(),
-                                List.of()
-                        )
-                )
-        );
+                Map.of("second", new PolicyRules(List.of("secret.txt"), List.of(), List.of(), List.of())));
 
         savePolicy(policy);
 
@@ -675,121 +416,63 @@ class ProjectConfigurationServiceTest {
 
         service.removeProject("first");
 
-        assertEquals(
-                Map.of("second", second.toString()),
-                service.getConfiguration().projects()
-        );
-
-        assertEquals(
-                service.getConfiguration(),
-                store.load()
-        );
+        assertEquals(Map.of("second", second.toString()), service.getConfiguration().projects());
+        assertEquals(service.getConfiguration(), store.load());
 
         assertFalse(Files.exists(first));
         assertTrue(Files.isDirectory(second));
 
-        assertArrayEquals(
-                originalPolicy,
-                Files.readAllBytes(policyPath())
-        );
+        assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
     }
 
     @Test
-    void shouldRemoveLastProjectWhoseDirectoryNoLongerExists()
-            throws IOException {
-
+    void shouldRemoveLastProjectWhoseDirectoryNoLongerExists() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
 
         Files.delete(project);
 
         service.removeProject("first");
 
-        assertEquals(
-                ProjectConfiguration.empty(),
-                service.getConfiguration()
-        );
-
-        assertEquals(
-                ProjectConfiguration.empty(),
-                store.load()
-        );
+        assertEquals(ProjectConfiguration.empty(), service.getConfiguration());
+        assertEquals(ProjectConfiguration.empty(), store.load());
 
         assertFalse(Files.exists(project));
     }
 
     @Test
-    void shouldRejectMissingProjectRemovalWhenReferencedByPolicy()
-            throws IOException {
-
+    void shouldRejectMissingProjectRemovalWhenReferencedByPolicy() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
-        savePolicy(
-                new PolicyConfiguration(
-                        PolicyRules.empty(),
-                        Map.of("first", PolicyRules.empty())
-                )
-        );
+        savePolicy(new PolicyConfiguration(PolicyRules.empty(), Map.of("first", PolicyRules.empty())));
 
         byte[] originalProjects = Files.readAllBytes(projectsPath());
         byte[] originalPolicy = Files.readAllBytes(policyPath());
 
         Files.delete(project);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.removeProject("first")
-        );
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.removeProject("first"));
 
-        assertEquals(
-                "project has an access policy configuration: first",
-                exception.getMessage()
-        );
+        assertEquals("project has an access policy configuration: first", exception.getMessage());
 
         assertSame(snapshot, service.getConfiguration());
 
-        assertArrayEquals(
-                originalProjects,
-                Files.readAllBytes(projectsPath())
-        );
-
-        assertArrayEquals(
-                originalPolicy,
-                Files.readAllBytes(policyPath())
-        );
+        assertArrayEquals(originalProjects, Files.readAllBytes(projectsPath()));
+        assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
     }
 
     @Test
-    void shouldAllowRemovalWhenRemainingProjectDirectoryIsMissing()
-            throws IOException {
-
+    void shouldAllowRemovalWhenRemainingProjectDirectoryIsMissing() throws IOException {
         Path first = createProject("first");
         Path second = createProject("second");
 
         ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of(
-                                "first", first.toString(),
-                                "second", second.toString()
-                        )
-                )
-        );
+                new ProjectConfiguration(Map.of("first", first.toString(), "second", second.toString())));
 
         ProjectConfigurationService service = service(store);
 
@@ -799,10 +482,7 @@ class ProjectConfigurationServiceTest {
 
         service.removeProject("first");
 
-        ProjectConfiguration expected =
-                new ProjectConfiguration(
-                        Map.of("second", second.toString())
-                );
+        ProjectConfiguration expected = new ProjectConfiguration(Map.of("second", second.toString()));
 
         assertEquals(expected, service.getConfiguration());
         assertEquals(expected, store.load());
@@ -810,71 +490,35 @@ class ProjectConfigurationServiceTest {
         assertTrue(Files.isDirectory(first));
         assertFalse(Files.exists(second));
 
-        assertArrayEquals(
-                originalPolicy,
-                Files.readAllBytes(policyPath())
-        );
+        assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
     }
 
     @Test
-    void shouldRejectRemovalWhenPolicyReferencesUnregisteredProject()
-            throws IOException {
-
+    void shouldRejectRemovalWhenPolicyReferencesUnregisteredProject() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfigurationStore store = store(
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                )
-        );
-
+        ProjectConfigurationStore store = store(new ProjectConfiguration(Map.of("first", project.toString())));
         ProjectConfigurationService service = service(store);
         ProjectConfiguration snapshot = service.getConfiguration();
 
-        savePolicy(
-                new PolicyConfiguration(
-                        PolicyRules.empty(),
-                        Map.of("unknown", PolicyRules.empty())
-                )
-        );
+        savePolicy(new PolicyConfiguration(PolicyRules.empty(), Map.of("unknown", PolicyRules.empty())));
 
         byte[] originalProjects = Files.readAllBytes(projectsPath());
         byte[] originalPolicy = Files.readAllBytes(policyPath());
 
-        IOException exception = assertThrows(
-                IOException.class,
-                () -> service.removeProject("first")
-        );
+        IOException exception = assertThrows(IOException.class, () -> service.removeProject("first"));
 
-        assertEquals(
-                "Invalid policy configuration: project is not registered: unknown",
-                exception.getMessage()
-        );
+        assertEquals("Invalid policy configuration: project is not registered: unknown", exception.getMessage());
 
         assertSame(snapshot, service.getConfiguration());
 
-        assertArrayEquals(
-                originalProjects,
-                Files.readAllBytes(projectsPath())
-        );
-
-        assertArrayEquals(
-                originalPolicy,
-                Files.readAllBytes(policyPath())
-        );
+        assertArrayEquals(originalProjects, Files.readAllBytes(projectsPath()));
+        assertArrayEquals(originalPolicy, Files.readAllBytes(policyPath()));
     }
 
     @Test
-    void shouldRemoveProjectUnavailableBeforeInitialization()
-            throws IOException {
-
+    void shouldRemoveProjectUnavailableBeforeInitialization() throws IOException {
         Path project = createProject("first");
-
-        ProjectConfiguration initial =
-                new ProjectConfiguration(
-                        Map.of("first", project.toString())
-                );
-
+        ProjectConfiguration initial = new ProjectConfiguration(Map.of("first", project.toString()));
         ProjectConfigurationStore store = store(initial);
 
         Files.delete(project);
@@ -885,18 +529,10 @@ class ProjectConfigurationServiceTest {
 
         service.removeProject("first");
 
-        assertEquals(
-                ProjectConfiguration.empty(),
-                service.getConfiguration()
-        );
-
-        assertEquals(
-                ProjectConfiguration.empty(),
-                store.load()
-        );
+        assertEquals(ProjectConfiguration.empty(), service.getConfiguration());
+        assertEquals(ProjectConfiguration.empty(), store.load());
 
         assertFalse(Files.exists(project));
     }
-
 
 }

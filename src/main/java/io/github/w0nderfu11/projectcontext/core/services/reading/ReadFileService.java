@@ -1,13 +1,9 @@
-
 package io.github.w0nderfu11.projectcontext.core.services.reading;
 
-import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathResolver;
-import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
 import io.github.w0nderfu11.projectcontext.core.application.configuration.policy.PolicyConfiguration;
 import io.github.w0nderfu11.projectcontext.core.application.registry.ProjectRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
+import io.github.w0nderfu11.projectcontext.core.infrastructure.filesystem.ProjectPathResolver;
+import io.github.w0nderfu11.projectcontext.core.security.ProjectAccessPolicy;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,61 +19,47 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class ReadFileService {
-
-    private static final int MAX_RANGE_LINES = 300;
-    private static final int MAX_RANGE_BYTES = 256 * 1024;
-    private static final int MAX_FILE_BYTES = 256 * 1024;
-
-    private static final Logger log =
-            LoggerFactory.getLogger(ReadFileService.class);
+    private static final Logger log = LoggerFactory.getLogger(ReadFileService.class);
 
     private final ProjectPathResolver pathResolver;
     private final ProjectAccessPolicy accessPolicy;
+    private final ReadLimits limits;
 
     public ReadFileService(ProjectRegistry projectRegistry) {
-        this(
-                projectRegistry,
-                new ProjectAccessPolicy(
-                        projectRegistry,
-                        PolicyConfiguration.empty()
-                )
-        );
+        this(projectRegistry, new ProjectAccessPolicy(projectRegistry, PolicyConfiguration.empty()));
     }
 
-    public ReadFileService(
-            ProjectRegistry projectRegistry,
-            ProjectAccessPolicy accessPolicy
-    ) {
+    public ReadFileService(ProjectRegistry projectRegistry, ProjectAccessPolicy accessPolicy) {
+        this(projectRegistry, accessPolicy, ReadLimits.DEFAULT);
+    }
+
+    public ReadFileService(ProjectRegistry projectRegistry, ProjectAccessPolicy accessPolicy, ReadLimits limits) {
+        this.limits = Objects.requireNonNull(limits, "limits must not be null");
         this.pathResolver = new ProjectPathResolver(projectRegistry);
-        this.accessPolicy = Objects.requireNonNull(
-                accessPolicy,
-                "accessPolicy must not be null"
-        );
+        this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy must not be null");
     }
 
-    public String read(String projectName, Path filePath)
-            throws IOException {
+    public ReadLimits limits() {
+        return limits;
+    }
 
-        log.debug(
-                "Starting file read: projectName={}, filePath={}",
-                projectName,
-                filePath
-        );
+    public String read(String projectName, Path filePath) throws IOException {
+        log.debug("Starting file read: projectName={}, filePath={}", projectName, filePath);
 
         Path realPath = resolveReadableFile(projectName, filePath);
 
         String content;
 
         try (InputStream input = openReadStream(realPath)) {
-            byte[] bytes = input.readNBytes(MAX_FILE_BYTES + 1);
+            byte[] bytes = input.readNBytes(limits.fileBytes() + 1);
 
-            if (bytes.length > MAX_FILE_BYTES) {
+            if (bytes.length > limits.fileBytes()) {
                 throw new IllegalArgumentException(
-                        "file exceeds maximum allowed size: "
-                                + MAX_FILE_BYTES + " bytes"
-                );
+                        "file exceeds maximum allowed size: " + limits.fileBytes() + " bytes");
             }
 
             content = StandardCharsets.UTF_8
@@ -88,54 +70,29 @@ public final class ReadFileService {
                     .toString();
         }
 
-        log.debug(
-                "File read completed: projectName={}, filePath={}",
-                projectName,
-                realPath
-        );
+        log.debug("File read completed: projectName={}, filePath={}", projectName, realPath);
 
         return content;
     }
 
-    public String readRange(
-            String projectName,
-            Path filePath,
-            int startLine,
-            int endLine
-    ) throws IOException {
-
+    public String readRange(String projectName, Path filePath, int startLine, int endLine) throws IOException {
         if (startLine < 1 || endLine < startLine) {
-            throw new IllegalArgumentException(
-                    "invalid line range: startLine=" + startLine
-                            + ", endLine=" + endLine
-            );
+            throw new IllegalArgumentException("invalid line range: startLine=" + startLine + ", endLine=" + endLine);
         }
 
-        if ((long) endLine - startLine + 1 > MAX_RANGE_LINES) {
-            throw new IllegalArgumentException(
-                    "line range exceeds maximum allowed lines: "
-                            + MAX_RANGE_LINES
-            );
+        if ((long) endLine - startLine + 1 > limits.rangeLines()) {
+            throw new IllegalArgumentException("line range exceeds maximum allowed lines: " + limits.rangeLines());
         }
 
-        log.debug(
-                "Starting file range read: projectName={}, filePath={}, startLine={}, endLine={}",
-                projectName,
-                filePath,
-                startLine,
-                endLine
-        );
+        log.debug("Starting file range read: projectName={}, filePath={}, startLine={}, endLine={}", projectName,
+                filePath, startLine, endLine);
 
         Path realPath = resolveReadableFile(projectName, filePath);
-
         StringBuilder content = new StringBuilder();
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(
-                        openReadStream(realPath),
-                        StandardCharsets.UTF_8.newDecoder()
-                )
-        )) {
+                        new RangeInputStream(realPath, limits.scanBytes()), StandardCharsets.UTF_8.newDecoder()))) {
             int currentLine = 1;
             int character;
 
@@ -151,12 +108,7 @@ public final class ReadFileService {
 
                 previousCarriageReturn = false;
 
-                if (currentLine > endLine) {
-                    break;
-                }
-
-                boolean lineSeparator =
-                        character == '\n' || character == '\r';
+                boolean lineSeparator = character == '\n' || character == '\r';
 
                 if (currentLine >= startLine) {
                     if (!lineInitialized) {
@@ -172,15 +124,17 @@ public final class ReadFileService {
                         content.append((char) character);
                     }
 
-                    if (content.length() > MAX_RANGE_BYTES) {
+                    if (content.length() > limits.rangeBytes()) {
                         throw new IllegalArgumentException(
-                                "file range exceeds maximum allowed size: "
-                                        + MAX_RANGE_BYTES + " bytes"
-                        );
+                                "file range exceeds maximum allowed size: " + limits.rangeBytes() + " bytes");
                     }
                 }
 
                 if (lineSeparator) {
+                    if (currentLine == endLine) {
+                        break;
+                    }
+
                     currentLine++;
                     lineInitialized = false;
                     previousCarriageReturn = character == '\r';
@@ -188,86 +142,44 @@ public final class ReadFileService {
             }
         }
 
-        if (content.toString()
-                .getBytes(StandardCharsets.UTF_8).length > MAX_RANGE_BYTES) {
+        if (content.toString().getBytes(StandardCharsets.UTF_8).length > limits.rangeBytes()) {
             throw new IllegalArgumentException(
-                    "file range exceeds maximum allowed size: "
-                            + MAX_RANGE_BYTES + " bytes"
-            );
+                    "file range exceeds maximum allowed size: " + limits.rangeBytes() + " bytes");
         }
 
-        log.debug(
-                "File range read completed: projectName={}, filePath={}, startLine={}, endLine={}",
-                projectName,
-                realPath,
-                startLine,
-                endLine
-        );
+        log.debug("File range read completed: projectName={}, filePath={}, startLine={}, endLine={}", projectName,
+                realPath, startLine, endLine);
 
         return content.toString();
     }
 
     void validateProject(String projectName) {
-        Objects.requireNonNull(
-                projectName,
-                "projectName must not be null"
-        );
+        Objects.requireNonNull(projectName, "projectName must not be null");
 
         pathResolver.getRoot(projectName);
     }
 
-    private Path resolveReadableFile(
-            String projectName,
-            Path filePath
-    ) throws IOException {
+    private Path resolveReadableFile(String projectName, Path filePath) throws IOException {
+        Objects.requireNonNull(projectName, "projectName must not be null");
+        Objects.requireNonNull(filePath, "filePath must not be null");
 
-        Objects.requireNonNull(
-                projectName,
-                "projectName must not be null"
-        );
-
-        Objects.requireNonNull(
-                filePath,
-                "filePath must not be null"
-        );
-
-        Path realPath = pathResolver.resolve(
-                projectName,
-                filePath
-        );
+        Path realPath = pathResolver.resolve(projectName, filePath);
 
         accessPolicy.checkAccess(projectName, realPath);
 
-        if (!Files.isRegularFile(
-                realPath,
-                LinkOption.NOFOLLOW_LINKS
-        )) {
-            throw new IllegalArgumentException(
-                    "file path must point to a regular file: "
-                            + realPath
-            );
+        if (!Files.isRegularFile(realPath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("file path must point to a regular file: " + realPath);
         }
 
         if (!Files.isReadable(realPath)) {
-            throw new IllegalArgumentException(
-                    "file is not readable: " + realPath
-            );
+            throw new IllegalArgumentException("file is not readable: " + realPath);
         }
 
         return realPath;
     }
 
-    private InputStream openReadStream(Path filePath)
-            throws IOException {
-
+    private InputStream openReadStream(Path filePath) throws IOException {
         return Channels.newInputStream(
-                Files.newByteChannel(
-                        filePath,
-                        Set.<OpenOption>of(
-                                StandardOpenOption.READ,
-                                LinkOption.NOFOLLOW_LINKS
-                        )
-                )
-        );
+                Files.newByteChannel(filePath, Set.<OpenOption>of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)));
     }
 }

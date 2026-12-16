@@ -1,5 +1,11 @@
 package io.github.w0nderfu11.projectcontext.gui.view;
 
+import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.github.w0nderfu11.projectcontext.core.server.ServerState;
 import io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport;
 import io.github.w0nderfu11.projectcontext.gui.controller.ServerController.Operation;
@@ -8,13 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import static io.github.w0nderfu11.projectcontext.gui.JavaFxTestSupport.runOnFxThread;
-import static org.junit.jupiter.api.Assertions.*;
-
 @EnabledIfSystemProperty(named = "javafx.tests", matches = "true")
 @ExtendWith(JavaFxTestSupport.class)
 class StatusBarTest {
-
     @Test
     void shouldRenderInitialState() throws Exception {
         runOnFxThread(() -> {
@@ -24,8 +26,7 @@ class StatusBarTest {
             assertEquals("v1.0.0", version(statusBar));
             assertEquals("Read-only", accessMode(statusBar));
 
-            assertFalse(statusBar.getStyleClass()
-                    .contains("server-running"));
+            assertFalse(statusBar.getStyleClass().contains("server-running"));
 
             return null;
         });
@@ -39,8 +40,7 @@ class StatusBarTest {
             statusBar.render(ServerState.RUNNING, null);
 
             assertEquals("Server running", status(statusBar));
-            assertTrue(statusBar.getStyleClass()
-                    .contains("server-running"));
+            assertTrue(statusBar.getStyleClass().contains("server-running"));
 
             return null;
         });
@@ -56,11 +56,9 @@ class StatusBarTest {
 
             assertEquals("Server failed", status(statusBar));
 
-            assertTrue(statusBar.getStyleClass()
-                    .contains("server-failed"));
+            assertTrue(statusBar.getStyleClass().contains("server-failed"));
 
-            assertFalse(statusBar.getStyleClass()
-                    .contains("server-running"));
+            assertFalse(statusBar.getStyleClass().contains("server-running"));
 
             return null;
         });
@@ -82,11 +80,9 @@ class StatusBarTest {
 
                 assertEquals(expected, status(statusBar));
 
-                assertTrue(statusBar.getStyleClass()
-                        .contains("server-transition"));
+                assertTrue(statusBar.getStyleClass().contains("server-transition"));
 
-                assertFalse(statusBar.getStyleClass()
-                        .contains("server-running"));
+                assertFalse(statusBar.getStyleClass().contains("server-running"));
             }
 
             return null;
@@ -101,14 +97,12 @@ class StatusBarTest {
             statusBar.render(ServerState.STARTING, null);
 
             assertEquals("Starting server...", status(statusBar));
-            assertTrue(statusBar.getStyleClass()
-                    .contains("server-transition"));
+            assertTrue(statusBar.getStyleClass().contains("server-transition"));
 
             statusBar.render(ServerState.STOPPING, null);
 
             assertEquals("Stopping server...", status(statusBar));
-            assertTrue(statusBar.getStyleClass()
-                    .contains("server-transition"));
+            assertTrue(statusBar.getStyleClass().contains("server-transition"));
 
             return null;
         });
@@ -126,14 +120,9 @@ class StatusBarTest {
 
             assertEquals("Server stopped", status(statusBar));
 
-            assertFalse(statusBar.getStyleClass()
-                    .contains("server-running"));
-
-            assertFalse(statusBar.getStyleClass()
-                    .contains("server-failed"));
-
-            assertFalse(statusBar.getStyleClass()
-                    .contains("server-transition"));
+            assertFalse(statusBar.getStyleClass().contains("server-running"));
+            assertFalse(statusBar.getStyleClass().contains("server-failed"));
+            assertFalse(statusBar.getStyleClass().contains("server-transition"));
 
             return null;
         });
@@ -158,8 +147,7 @@ class StatusBarTest {
                 assertEquals("Read-only", accessMode(statusBar));
             }
 
-            Label accessIndicator =
-                    (Label) statusBar.lookup(".access-mode");
+            Label accessIndicator = (Label) statusBar.lookup(".access-mode");
 
             assertTrue(accessIndicator.isVisible());
             assertNotNull(accessIndicator.getGraphic());
@@ -170,17 +158,14 @@ class StatusBarTest {
     }
 
     private static String status(StatusBar statusBar) {
-        return ((Label) statusBar.lookup(".server-status"))
-                .getText();
+        return ((Label) statusBar.lookup(".server-status")).getText();
     }
 
     private static String version(StatusBar statusBar) {
-        return ((Label) statusBar.lookup(".application-version"))
-                .getText();
+        return ((Label) statusBar.lookup(".application-version")).getText();
     }
 
     private static String accessMode(StatusBar statusBar) {
-        return ((Label) statusBar.lookup(".access-mode"))
-                .getText();
+        return ((Label) statusBar.lookup(".access-mode")).getText();
     }
 }
