@@ -1,290 +1,114 @@
 # Security Policy
 
-> [!IMPORTANT]
-> Read this document before installing, configuring, connecting,
-> or using Project Context.
->
-> Project Context provides MCP clients with access to local project
-> data. Users must understand the security model, access restrictions,
-> and known limitations before enabling such access.
+Project Context is intended for use on a trusted development machine.
+It runs with the filesystem permissions of the user who starts it.
+Run it without elevated privileges and register only the directories
+you intend to share.
 
-## Intended Use
+## What clients can access
+
+Every client that can reach the endpoint has the same access. Clients
+can list registered project names, inspect active exclusion rules, search
+directories and read permitted files and metadata. Results can include
+absolute paths. Excluding a file does not hide the exclusion rule itself.
 
-Project Context is a free, non-commercial, open-source tool
-designed for personal development and trusted local environments.
+MCP tools cannot modify project files, edit configuration or control
+the server. A client may still transmit or retain anything it reads.
+Review the client's data handling policy before connecting it.
 
-The application provides controlled access to registered local
-projects through the Model Context Protocol (MCP).
+## Network access
 
-Project Context is not intended to serve as:
+The server listens on IPv4 loopback at `127.0.0.1`. The default endpoint
+is `http://127.0.0.1:8765/mcp`. The port is configurable.
 
-- A security sandbox.
-- A multi-tenant filesystem gateway.
-- A public filesystem access service.
-- An isolation mechanism for untrusted local processes.
-- A replacement for operating system security controls.
+- The endpoint has no authentication or TLS. Other processes on the
+  same machine can connect, including processes run by other users.
+- Requests containing an `Origin` header are rejected with HTTP 403.
+  Clients can omit that header, so this check cannot establish identity.
+- Do not expose the endpoint directly to the Internet. If you forward
+  it through a proxy or tunnel, enforce authentication, encryption and
+  access restrictions at the forwarding layer.
 
-## Security Model
+## Project roots and exclusions
 
-Project Context implements application-level filesystem
-access restrictions.
+Registration saves the canonical path of the selected directory. At
+startup the server validates each saved root and refuses to start if a
+root is missing, redirected or no longer canonical. When upgrading from
+an earlier version, check the affected entry in `config/projects.json`
+against the intended directory before updating it. Preserve the project
+name so its policy rules still apply.
 
-The current implementation includes:
+Project paths are checked against the registered root. The server
+compares canonical path components exactly, including case, and rejects
+symbolic links during file access. Search and directory listing operations
+skip symbolic links.
 
-- Read-only MCP operations.
-- Registered project root boundaries.
-- Canonical filesystem path validation.
-- Path traversal restrictions.
-- Symbolic link restrictions.
-- Global and per-project access policies.
-- Filesystem access validation.
-- Strict JSON configuration validation.
-- Atomic replacement of individual configuration files.
-- Fail-closed MCP server startup when required configuration is
-  invalid, missing, or inconsistent.
-- Bounded file reading and content search.
-- Resource limits for supported MCP operations.
-- Sanitized errors for supported filesystem operations.
-- Local MCP server lifecycle management.
-- IPv4 loopback-only server binding.
+Global exclusions apply to all projects. Project-specific rules add
+further exclusions by file name, extension, file path or directory path.
+An empty policy adds no restrictions. Git ignore rules have no effect.
 
-Access policies restrict access through Project Context.
-They do not replace operating system permissions or prevent
-other applications from accessing local files.
+Before starting the server, review each root for credentials, private
+keys, environment files, repository history and local configuration.
+If you register Project Context itself, explicitly exclude its `config/`
+directory. Configuration files receive no automatic exclusion.
 
-## Configuration Security
+## Applying access changes
 
-Project registrations, access policies, and application settings
-are stored in external JSON files relative to the application's
-working directory:
+The server reads configuration at startup. Removing a project or adding
+an exclusion while the server is running leaves the previous access in
+effect until restart. External file edits are not monitored continuously.
 
-- `config/projects.json`
-- `config/policy.json`
-- `config/settings.json`
+To revoke access immediately, stop the server first. Update the project
+or policy, restart the server and verify the active configuration with
+`list_projects` and `get_access_policy`. Stopping the server disconnects
+active sessions. It cannot revoke data already returned to a client.
 
-The desktop application initializes an empty project and policy
-configuration when both configuration files are missing.
+## Configuration files
 
-Missing application settings are initialized with default values.
+Protect the working directory and its parents against unauthorized
+changes. Anyone who can modify the following files can affect the next
+server startup.
 
-Existing invalid or inconsistent configuration files are not
-silently replaced.
+- `config/projects.json` defines the registered project roots.
+- `config/policy.json` defines the exclusions.
+- `config/settings.json` defines the listening port.
 
-The desktop application can operate without registered projects.
-However, the MCP server cannot start with an empty project registry.
+The desktop application creates empty project and policy files only
+when both are missing. It initializes missing settings with defaults.
+The server requires at least one valid project and rejects invalid or
+inconsistent configuration. Review existing files before replacing a
+missing file or restoring a backup.
 
-Configuration loading rejects malformed JSON, duplicate JSON keys,
-unknown properties, missing or null required properties, and invalid
-configuration values. Configuration file access includes path validation
-and symbolic link restrictions.
+Configuration paths are checked for symbolic links, including in parent
+directories. Each file is replaced atomically. A save fails if the
+filesystem does not support atomic replacement. Changes across multiple
+files are not transactional. Avoid concurrent edits from another
+application instance or an external editor.
 
-Configuration stores use temporary files in the destination directory
-and atomic replacement. If atomic replacement is unavailable, saving
-fails rather than falling back to a non-atomic replacement.
+## Known limitations
 
-Project registration, access policy management, application settings,
-and server lifecycle management are local administrative functionality.
+### Filesystem races
 
-No MCP tools are provided for modifying configuration, controlling
-the server lifecycle, or writing or deleting project files.
+Path validation and file access are separate operations. A local process
+can replace a file or directory between those operations (TOCTOU).
+Canonical paths do not pin a directory to its original filesystem object.
+Do not rely on Project Context to isolate files from untrusted local
+processes that can modify the directory tree.
 
-Removing a project registration does not delete the project's files.
+### Resource limits
 
-Removal is rejected when non-empty project-specific exclusion rules
-remain configured for that project.
+Reads, listings and searches have size and traversal limits. Search
+deadlines are cooperative. A blocking filesystem operation can delay
+completion beyond the deadline. These limits cannot prevent all forms
+of resource exhaustion.
 
-Protect configuration files and their parent directories against
-unauthorized modification using operating system permissions.
+## Reporting security vulnerabilities
 
-Anyone able to modify these files may change which projects and files
-become accessible after the next MCP server startup.
+Use GitHub private vulnerability reporting when available. Include the
+Project Context version, operating system, Java version, affected tool or
+component, expected and actual behavior, impact and reproduction steps.
 
-Configuration files may contain sensitive local paths and policy
-information. If stored within a registered project, they are not
-automatically excluded from MCP access.
+Use sample files and redact private paths, credentials and project data.
+Avoid publishing exploit details before the issue has been evaluated.
 
-Configure explicit exclusions where necessary and do not commit
-private configuration to public repositories.
-
-## Network Security
-
-The MCP server binds exclusively to the IPv4 loopback address
-`127.0.0.1`.
-
-The server port is configurable, with `8765` as the default value.
-
-Project Context does not provide application-level authentication
-or TLS for its local MCP endpoint.
-
-Loopback binding restricts direct network access but does not
-provide authentication or isolation from other local processes.
-
-External access through tunnels, proxies, or other forwarding
-mechanisms must be secured independently.
-
-Users are responsible for configuring appropriate authentication,
-transport encryption, and network access restrictions when exposing
-the MCP endpoint beyond the local environment.
-
-The MCP endpoint should not be exposed directly to the public
-Internet.
-
-## Known Limitations
-
-### Trusted Local Environment
-
-Project Context assumes that the local filesystem, operating
-system, and execution environment are trusted.
-
-The application is not designed to protect against malicious
-local processes operating with sufficient filesystem permissions.
-
-### Filesystem Race Conditions
-
-Filesystem path validation and subsequent filesystem operations
-are not atomic.
-
-Concurrent filesystem modifications may introduce time-of-check
-to time-of-use (TOCTOU) race conditions.
-
-Existing path validation and symbolic link restrictions reduce
-filesystem access risks but do not guarantee isolation against
-concurrent malicious filesystem modifications.
-
-This is a known architectural limitation of the current
-filesystem access model.
-
-### Access Policy Configuration
-
-Access policies depend on user-provided configuration.
-
-An empty access policy does not provide additional exclusions
-within registered project boundaries.
-
-Users must explicitly configure exclusions for sensitive files
-and directories that should not be accessible through MCP.
-
-Git ignore rules do not restrict MCP filesystem access.
-
-Sensitive files and directories must be excluded explicitly
-through access policy configuration.
-
-### Configuration Updates
-
-The MCP server uses an active configuration snapshot established
-during server startup.
-
-Changes to registered projects, access policies, and the configured
-server port do not affect a running MCP server until it is restarted.
-
-The desktop application indicates when detected differences between
-the persisted and active server configuration require a restart.
-
-External configuration file changes are not continuously monitored.
-
-Removing a project registration or adding an exclusion does not
-immediately revoke existing MCP access while the server is running.
-
-Stop the server when immediate revocation is required, and start it
-with the updated configuration before reconnecting clients.
-
-Stopping or restarting the server disconnects active MCP sessions.
-
-Atomic replacement applies to individual configuration files only.
-
-Updates involving multiple configuration files are not a single
-transaction.
-
-Concurrent edits by independent configuration services, application
-instances, or external processes are not coordinated.
-
-Users should avoid concurrent configuration changes and maintain
-consistency between configuration files.
-
-### External MCP Clients
-
-Project Context does not control how external MCP clients
-process, store, transmit, or retain information returned
-by the application.
-
-Connecting an external MCP client may result in local project
-data being transferred outside the local environment.
-
-Users must review the security and privacy practices of
-connected clients and services.
-
-### Resource Limits
-
-Resource limits reduce excessive resource consumption but
-do not provide absolute protection against resource exhaustion.
-
-Search deadlines are cooperative and may be affected by
-blocking filesystem operations or operating system behavior.
-
-## Recommended Usage
-
-Users should:
-
-- Register only projects intended for MCP access.
-- Connect only trusted MCP clients.
-- Configure appropriate filesystem access policies.
-- Exclude credentials, secrets, private keys, and sensitive files.
-- Protect configuration files and directories from unauthorized changes.
-- Use a trusted working directory when starting the application.
-- Keep private configuration files out of public repositories and
-  exclude sensitive configuration files from MCP access.
-- Avoid concurrent configuration edits.
-- Restart the server after changing project registrations,
-  access policies, or server settings.
-- Verify that pending security-related configuration changes
-  have been applied before connecting MCP clients.
-- Stop the server when MCP access is no longer required.
-- Review active access policies before connecting external clients.
-- Run the application with ordinary operating system permissions.
-- Avoid running the application with elevated privileges.
-- Secure network connections, authentication, and tunnels.
-- Avoid exposing the MCP endpoint directly to the public Internet.
-- Maintain backups of important project data and configuration files.
-- Keep the operating system, Java runtime, and dependencies updated.
-
-## Development Status
-
-Versions prior to 1.0.0 represent development milestones.
-
-The application may contain defects, incomplete functionality,
-and limitations that have not yet been identified.
-
-Security controls and implementation details may evolve
-during development.
-
-## Reporting Security Vulnerabilities
-
-Security reports are welcome.
-
-When reporting a potential security vulnerability, include:
-
-- The affected Project Context version.
-- The operating system and Java version.
-- The affected functionality or MCP tool.
-- A description of the issue and its potential impact.
-- Steps required to reproduce the issue.
-
-Use GitHub private vulnerability reporting when available.
-
-Do not publicly disclose credentials, sensitive project data,
-or exploit details before the issue has been evaluated.
-
-## Disclaimer
-
-Project Context is provided under the MIT License.
-
-The software is provided as is, without warranties or guarantees,
-subject to the terms of the license and applicable law.
-
-Users are responsible for evaluating the suitability of the
-software for their intended use, configuring access restrictions,
-and securing their local environment.
-
-Use of Project Context is at the user's own discretion and risk.
-
-See [LICENSE](LICENSE) for the applicable license terms.
+Project Context is provided under the [MIT License](LICENSE).

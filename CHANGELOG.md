@@ -10,6 +10,43 @@ Versions prior to 1.0.0 represent development milestones.
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-17
+
+### Added
+- Structured diagnostics for skipped directories and unclassified
+  entries in `get_current_tree` and `search` responses.
+- Traversal and response size limits for directory listings
+  and file searches.
+- Scan limit for line range reads.
+
+### Changed
+- Separated filesystem errors from resource limit reporting in
+  directory listings, file searches, and content searches.
+- Included response metadata and JSON escaping in response
+  size calculations.
+- Centralized filesystem path validation and resource limits.
+- Validated batch sizes before processing individual read requests.
+
+### Fixed
+- Corrected line range overflow handling and UTF-8 decoding
+  at the scan boundary.
+- Prevented non-integer port values from being accepted
+  in application settings.
+- Corrected configuration loading and saving through directory
+  aliases on case-insensitive macOS volumes.
+
+### Security
+- Prevented access to sibling directories differing only in case
+  on case-sensitive Windows filesystems.
+- Persisted canonical project root paths during registration.
+- Rejected non-canonical or redirected project roots during
+  MCP server startup.
+- Extended symbolic link validation to parent directories
+  of configuration files.
+- Rejected MCP requests containing an `Origin` header before
+  session creation or removal.
+- Removed local filesystem paths from file read error messages.
+
 ## 0.9.0 - 2026-12-14
 
 ### Added
